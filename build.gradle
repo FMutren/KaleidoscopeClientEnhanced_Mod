@@ -20,10 +20,13 @@ def collectClientJars = tasks.register('collectClientJars', Copy) {
     group = 'build'
     description = 'Collects all built per-version KaleidoscopeClientEnhanced JARs into build/libs/.'
     into layout.buildDirectory.dir('libs')
-    dependsOn ':v1_21_1:remapJar', ':v1_21_4:remapJar', ':v1_21_8:remapJar', ':v1_21_11:remapJar', ':v26_1:jar', ':v26_2:jar', ':v26_3:jar'
+    dependsOn ':v1_21_1:remapJar', ':v1_21_3:remapJar', ':v1_21_4:remapJar', ':v1_21_5:remapJar', ':v1_21_8:remapJar', ':v1_21_10:remapJar', ':v1_21_11:remapJar', ':v26_1:jar', ':v26_2:jar', ':v26_3:jar'
     from(project(':v1_21_1').tasks.named('remapJar'))
+    from(project(':v1_21_3').tasks.named('remapJar'))
     from(project(':v1_21_4').tasks.named('remapJar'))
+    from(project(':v1_21_5').tasks.named('remapJar'))
     from(project(':v1_21_8').tasks.named('remapJar'))
+    from(project(':v1_21_10').tasks.named('remapJar'))
     from(project(':v1_21_11').tasks.named('remapJar'))
     from(project(':v26_1').tasks.named('jar'))
     from(project(':v26_2').tasks.named('jar'))
@@ -32,6 +35,6 @@ def collectClientJars = tasks.register('collectClientJars', Copy) {
 
 tasks.register('buildAllClientJars') {
     group = 'build'
-    description = 'Verifies :common wire contracts and builds & collects all 7 per-version client JARs.'
+    description = 'Verifies :common wire contracts and builds & collects all 10 per-version client JARs.'
     dependsOn ':common:check', collectClientJars
 }

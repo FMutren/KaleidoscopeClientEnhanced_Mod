@@ -1,0 +1,29 @@
+package ict.minesunshineone.kaleido.enhanced;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+
+public final class FlatulenceClientEffect {
+    private static boolean prevShiftHeld;
+
+    private FlatulenceClientEffect() { }
+
+    public static void tickInput(LocalPlayer player) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != player || mc.screen != null) {
+            prevShiftHeld = false;
+            return;
+        }
+        boolean shiftDown = mc.options.keyShift.isDown();
+        boolean risingEdge = shiftDown && !prevShiftHeld;
+        prevShiftHeld = shiftDown;
+        if (risingEdge && !player.isShiftKeyDown() && UnifiedTrackedEffect.FLATULENCE_SELF.active(player)) {
+            player.addDeltaMovement(new Vec3(0.0, 0.75, 0.0));
+        }
+    }
+
+    public static void reset() {
+        prevShiftHeld = false;
+    }
+}

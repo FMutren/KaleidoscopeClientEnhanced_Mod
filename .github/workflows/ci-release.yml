@@ -16,7 +16,7 @@ on:
         required: false
         default: ''
       create_release:
-        description: 'Publish a GitHub Release with all 7 MC version JARs'
+        description: 'Publish a GitHub Release with all 10 MC version JARs (1.21–26.3)'
         required: false
         type: boolean
         default: false
@@ -85,14 +85,14 @@ jobs:
             echo "should_release=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build all 7 client JARs (MC 1.21.1–26.3)
+      - name: Build all 10 client JARs (MC 1.21–26.3)
         run: |
           chmod +x gradlew
           ./gradlew buildAllClientJars \
             -PmodVersion="${{ steps.meta.outputs.version }}" \
             --console=plain --no-daemon --no-configuration-cache
 
-      - name: Verify all 7 JARs & generate release notes
+      - name: Verify all 10 JARs & generate release notes
         run: |
           python3 .github/scripts/verify_client_jars.py \
             --libs build/libs \

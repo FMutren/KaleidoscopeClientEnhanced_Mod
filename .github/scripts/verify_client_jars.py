@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit all 7 KaleidoscopeClientEnhanced Fabric client JARs and optionally emit SHA256SUMS + release notes."""
+"""Audit all 10 KaleidoscopeClientEnhanced Fabric client JARs and optionally emit SHA256SUMS + release notes."""
 from __future__ import annotations
 
 import argparse
@@ -14,15 +14,18 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-EXPECTED_TARGETS: list[tuple[str, str, str, int, bool, str]] = [
-    # (mc_tag, expected_depends_mc, expected_depends_java, max_major, require_refmap, loader_desc)
-    ("1.21.1", "~1.21.1", ">=21", 65, True, "Fabric Loader `>=0.16.0`"),
-    ("1.21.4", "1.21.4", ">=21", 65, True, "Fabric Loader `>=0.16.14`"),
-    ("1.21.8", "1.21.8", ">=21", 65, True, "Fabric Loader `>=0.17.2`"),
-    ("1.21.11", "1.21.11", ">=21", 65, True, "Fabric Loader `>=0.18.4`"),
-    ("26.1", "~26.1", ">=25", 69, False, "Fabric Loader `>=0.18.5`"),
-    ("26.2", "~26.2", ">=25", 69, False, "Fabric Loader `>=0.19.0`"),
-    ("26.3", "26.3", ">=25", 69, False, "Fabric Loader `>=0.19.3`"),
+EXPECTED_TARGETS: list[tuple[str, str, str, str, int, bool, str, str]] = [
+    # (mc_tag, expected_depends_mc, expected_depends_loader, expected_depends_java, max_major, require_refmap, covers_label, loader_desc)
+    ("1.21.1", ">=1.21 <=1.21.1", ">=0.16.0", ">=21", 65, True, "`1.21` / `1.21.1`", "Fabric Loader `>=0.16.0`"),
+    ("1.21.3", ">=1.21.2 <=1.21.3", ">=0.16.7", ">=21", 65, True, "`1.21.2` / `1.21.3`", "Fabric Loader `>=0.16.7`"),
+    ("1.21.4", "1.21.4", ">=0.16.14", ">=21", 65, True, "`1.21.4`", "Fabric Loader `>=0.16.14`"),
+    ("1.21.5", "1.21.5", ">=0.16.10", ">=21", 65, True, "`1.21.5`", "Fabric Loader `>=0.16.10`"),
+    ("1.21.8", ">=1.21.6 <=1.21.8", ">=0.16.14", ">=21", 65, True, "`1.21.6`–`1.21.8`", "Fabric Loader `>=0.16.14`"),
+    ("1.21.10", ">=1.21.9 <=1.21.10", ">=0.17.2", ">=21", 65, True, "`1.21.9` / `1.21.10`", "Fabric Loader `>=0.17.2`"),
+    ("1.21.11", "1.21.11", ">=0.18.4", ">=21", 65, True, "`1.21.11`", "Fabric Loader `>=0.18.4`"),
+    ("26.1", "~26.1", ">=0.18.5", ">=25", 69, False, "`26.1`–`26.1.2` (`~26.1`)", "Fabric Loader `>=0.18.5`"),
+    ("26.2", "~26.2", ">=0.19.0", ">=25", 69, False, "`26.2` (`~26.2`)", "Fabric Loader `>=0.19.0`"),
+    ("26.3", "26.3", ">=0.19.3", ">=25", 69, False, "`26.3`", "Fabric Loader `>=0.19.3`"),
 ]
 
 REQUIRED_COMMON_CLASSES = [
@@ -47,6 +50,7 @@ JAR_NAME_PATTERN = re.compile(r"^KaleidoscopeClientEnhanced-([0-9A-Za-z._-]+)\+m
 @dataclass
 class JarAudit:
     mc_tag: str
+    covers_label: str
     path: Path
     size_bytes: int
     sha256: str
@@ -519,9 +523,11 @@ def audit_jar(
     mod_version: str,
     mc_tag: str,
     expected_mc: str,
+    expected_loader: str,
     expected_java: str,
     max_allowed_major: int,
     require_refmap: bool,
+    covers_label: str,
     loader_desc: str,
 ) -> JarAudit:
     if not jar_path.is_file():
@@ -549,6 +555,10 @@ def audit_jar(
         if depends.get("minecraft") != expected_mc:
             raise SystemExit(
                 f"ERROR: {jar_path.name}: expected depends.minecraft={expected_mc!r}, got {depends.get('minecraft')!r}"
+            )
+        if depends.get("fabricloader") != expected_loader:
+            raise SystemExit(
+                f"ERROR: {jar_path.name}: expected depends.fabricloader={expected_loader!r}, got {depends.get('fabricloader')!r}"
             )
         if depends.get("java") != expected_java:
             raise SystemExit(
@@ -632,6 +642,7 @@ def audit_jar(
     )
     return JarAudit(
         mc_tag=mc_tag,
+        covers_label=covers_label,
         path=jar_path,
         size_bytes=size_bytes,
         sha256=digest,
@@ -702,16 +713,15 @@ def write_release_notes(out_path: Path, mod_version: str, audits: list[JarAudit]
     for item in audits:
         size_kib = item.size_bytes / 1024.0
         java_desc = "Java 21 (`major 65`)" if item.max_major == 65 else "Java 25 (`major 69`)"
-        mc_label = f"`MC {item.mc_tag}`" if item.mc_tag not in ("26.1", "26.2") else f"`MC {item.mc_tag}` (`~{item.mc_tag}`)"
         rows.append(
-            f"| {mc_label} | `{item.path.name}` | {size_kib:.1f} KiB | "
+            f"| {item.covers_label} | `{item.path.name}` | {size_kib:.1f} KiB | "
             f"{item.loader_desc} / {java_desc} | `{item.sha256[:16]}...` |"
         )
     changelog_md, compare_line = collect_changelog(tag_name, repo_slug)
     notes = f"""# Kaleidoscope Client Enhanced `{tag_name}`
 
 ## 运行环境 / Compatibility
-- **支持版本**: Minecraft `1.21.1`、`1.21.4`、`1.21.8`、`1.21.11`、`26.1`（含 `26.1.1`/`26.1.2`）、`26.2`、`26.3`（Fabric 客户端，**零 Fabric API 依赖**）
+- **支持版本**: 无缝覆盖 Minecraft `1.21`–`26.3` 全部 **17 个官方正式版**（10 个独立版本 JAR：`1.21`–`1.21.1`、`1.21.2`–`1.21.3`、`1.21.4`、`1.21.5`、`1.21.6`–`1.21.8`、`1.21.9`–`1.21.10`、`1.21.11`、`26.1`–`26.1.2`、`26.2`、`26.3`，Fabric 客户端，**零 Fabric API 依赖**）
 - **替代说明**: 单 JAR 即插即用，完全替代旧版 `KaleidoscopeTundraPrediction` 与 `KaleidoscopePrivateCompanion`（安装前请移除旧版）
 - **配置文件**: `config/kaleidoscope_client_enhanced.json`（支持 `F3+T` 热重载）
 
@@ -733,7 +743,7 @@ def write_release_notes(out_path: Path, mod_version: str, audits: list[JarAudit]
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Verify all 7 KaleidoscopeClientEnhanced JARs.")
+    parser = argparse.ArgumentParser(description="Verify all 10 KaleidoscopeClientEnhanced JARs.")
     parser.add_argument("--libs", type=Path, default=Path("build/libs"), help="Directory containing built JARs.")
     parser.add_argument("--version", default=None, help="Expected mod version (auto-detected if omitted).")
     parser.add_argument("--sha256-out", type=Path, default=None, help="Optional path to write SHA256SUMS.txt.")
@@ -755,7 +765,16 @@ def main() -> None:
         )
 
     audits: list[JarAudit] = []
-    for mc_tag, expected_mc, expected_java, max_major, require_refmap, loader_desc in EXPECTED_TARGETS:
+    for (
+        mc_tag,
+        expected_mc,
+        expected_loader,
+        expected_java,
+        max_major,
+        require_refmap,
+        covers_label,
+        loader_desc,
+    ) in EXPECTED_TARGETS:
         jar_path = libs_dir / f"KaleidoscopeClientEnhanced-{mod_version}+mc{mc_tag}.jar"
         audits.append(
             audit_jar(
@@ -763,9 +782,11 @@ def main() -> None:
                 mod_version=mod_version,
                 mc_tag=mc_tag,
                 expected_mc=expected_mc,
+                expected_loader=expected_loader,
                 expected_java=expected_java,
                 max_allowed_major=max_major,
                 require_refmap=require_refmap,
+                covers_label=covers_label,
                 loader_desc=loader_desc,
             )
         )
