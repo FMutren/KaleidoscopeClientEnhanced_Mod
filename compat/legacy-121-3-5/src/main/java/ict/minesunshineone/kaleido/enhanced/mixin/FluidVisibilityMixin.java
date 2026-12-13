@@ -1,7 +1,7 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
 import com.mojang.blaze3d.shaders.FogShape;
-import ict.minesunshineone.kaleido.enhanced.LavaSwimClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.LavaSwimming;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.FogParameters;
@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(FogRenderer.class)
-abstract class LavaSwimFogMixin {
+abstract class FluidVisibilityMixin {
     @Inject(method = "computeFogColor", at = @At("RETURN"), cancellable = true)
     private static void kaleido$warmLavaFogColor(Camera camera, float partialTick, ClientLevel level,
                                                  int renderDistance, float darkenWorldAmount,
                                                  CallbackInfoReturnable<Vector4f> cir) {
-        if (camera.getEntity() instanceof Player player && LavaSwimClientPrediction.active(player)
+        if (camera.getEntity() instanceof Player player && LavaSwimming.active(player)
                 && camera.getFluidInCamera() == FogType.LAVA) {
             cir.setReturnValue(new Vector4f(0.9f, 0.6f, 0.3f, 1.0f));
         }
@@ -30,7 +30,7 @@ abstract class LavaSwimFogMixin {
     private static void kaleido$clearLavaFog(Camera camera, FogRenderer.FogMode fogMode, Vector4f fogColor,
                                              float farPlaneDistance, boolean thickFog, float partialTick,
                                              CallbackInfoReturnable<FogParameters> cir) {
-        if (camera.getEntity() instanceof Player player && LavaSwimClientPrediction.active(player)
+        if (camera.getEntity() instanceof Player player && LavaSwimming.active(player)
                 && camera.getFluidInCamera() == FogType.LAVA) {
             FogParameters original = cir.getReturnValue();
             float alpha = original != null ? original.alpha() : 1.0f;

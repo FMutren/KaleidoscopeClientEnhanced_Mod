@@ -1,5 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
+import ict.minesunshineone.kaleido.enhanced.BlockHudState;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectHud;
 import ict.minesunshineone.kaleido.enhanced.EnhancedConfig;
 import ict.minesunshineone.kaleido.enhanced.EnhancedHandshake;
@@ -20,6 +21,8 @@ abstract class ClientTickMixin {
     @Inject(method = "onResourceLoadFinished", at = @At("RETURN"))
     private void kaleido$invalidateHudTextures(CallbackInfo ci) {
         HudTextures.invalidate();
+        BlockHudState.invalidateResources();
+        OhhYeYeClientEffect.clear();
         HotFoodGuiBadgeCache.clear();
         EnhancedConfig.reloadIfLoaded();
     }

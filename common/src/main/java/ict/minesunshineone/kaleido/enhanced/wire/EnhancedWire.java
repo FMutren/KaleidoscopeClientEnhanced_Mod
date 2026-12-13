@@ -28,17 +28,17 @@ public final class EnhancedWire {
     public static final String WET_FLOOR_PAINTING_CHANNEL = "painting_wet_floor/v1";
     public static final String PAINTING_SHAPES_CHANNEL = "painting_shapes/v1";
 
-    // Existing private channels
+    // Movement and rendering capabilities
     public static final String TROPICAL_CHANNEL = "tropical_prediction/tracked_v1";
-    public static final String LAVA_SWIM_CHANNEL = "lava_swim_prediction/tracked_v1";
+    public static final String LAVA_SWIM_CHANNEL = "cap/fluid/swim/v1";
     public static final String DREAM_CHANNEL = "dream_motion/tracked_v1";
-    public static final String CAPTAIN_CHANNEL = "captain_prediction/tracked_v1";
-    public static final String CAPTAIN_OFFER_CHANNEL = "captain_collision_v1";
-    public static final String REVERSE_GRAVITY_CHANNEL = "reverse_gravity_prediction/gated_v1";
-    public static final String LIQUOR_MOTION_OFFER_CHANNEL = "liquor_motion_v1";
-    public static final String MULTI_JUMP_CHANNEL = "multi_jump_prediction/self_v1";
-    public static final String CHEF_APPEARANCE_CHANNEL = "chef_appearance/tracked_v1";
-    public static final String GLASSWARE_SHAPE_CHANNEL = "glassware_shape/v1";
+    public static final String CAPTAIN_CHANNEL = "cap/fluid/walk/v1";
+    public static final String CAPTAIN_OFFER_CHANNEL = "cap/fluid/offer/v1";
+    public static final String REVERSE_GRAVITY_CHANNEL = "cap/motion/inverted/v1";
+    public static final String MOTION_OFFER_CHANNEL = "cap/motion/offer/v1";
+    public static final String MULTI_JUMP_CHANNEL = "cap/motion/jumps/v1";
+    public static final String CHEF_APPEARANCE_CHANNEL = "cap/appearance/uniform/v1";
+    public static final String GLASSWARE_SHAPE_CHANNEL = "cap/shape/vessel/v1";
 
     // New enhanced v1 channels
     public static final String CLIENT_ENHANCED_CHANNEL = "client_enhanced/v1";
@@ -49,10 +49,10 @@ public final class EnhancedWire {
     public static final String TRASH_CAN_SEAT_CHANNEL = "trash_can_seat/v1";
     public static final String NUMB_TRACKED_CHANNEL = "numb_tracked/v1";
     public static final String SHAKER_USE_CHANNEL = "shaker_use/v1";
-    public static final String OHH_YE_YE_CHANNEL = "ohh_ye_ye/tracked_v1";
-    public static final String TREASURE_SENSE_CHANNEL = "treasure_sense/v1";
-    public static final String HOSTILE_DETECTION_CHANNEL = "hostile_detection/self_v1";
-    public static final String BOATING_MASTER_CHANNEL = "boating_master/self_v1";
+    public static final String OHH_YE_YE_CHANNEL = "cap/animation/dance/v1";
+    public static final String TREASURE_SENSE_CHANNEL = "cap/highlight/containers/v1";
+    public static final String HOSTILE_DETECTION_CHANNEL = "cap/highlight/hostiles/v1";
+    public static final String BOATING_MASTER_CHANNEL = "cap/motion/boat/v1";
     public static final String GHOST_SELF_CHANNEL = "ghost_prediction/self_v1";
 
     public static final int TRACKED_BYTES = Integer.BYTES + 2 * Long.BYTES + 1;
@@ -360,7 +360,7 @@ public final class EnhancedWire {
     }
 
     // -------------------------------------------------------------------------
-    // treasure_sense/v1
+    // Container highlights
     // -------------------------------------------------------------------------
     public record BlockCoord(int x, int y, int z) { }
 

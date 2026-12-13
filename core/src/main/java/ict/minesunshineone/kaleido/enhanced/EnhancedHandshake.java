@@ -5,11 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.custom.DiscardedPayload;
-import net.minecraft.resources.Identifier;
 
 import java.lang.ref.WeakReference;
 
-/** Empty ACKs use the vanilla discarded-payload codec (MC 1.21.11-26.3). */
+/** Empty ACKs use the vanilla discarded-payload codec (MC 1.21–26.3). */
 public final class EnhancedHandshake {
     private static WeakReference<ClientPacketListener> acknowledged = new WeakReference<>(null);
     private static WeakReference<ClientPacketListener> pendingOptions = new WeakReference<>(null);
@@ -38,7 +37,7 @@ public final class EnhancedHandshake {
     private static void acknowledge(ClientPacketListener listener, boolean enabled) {
         blockHud = enabled;
         String channel = EnhancedWire.ackChannel(supportsOptions, enabled);
-        Identifier id = Identifier.fromNamespaceAndPath(EnhancedWire.NAMESPACE, channel);
+        var id = ClientIds.of(EnhancedWire.NAMESPACE, channel);
         listener.send(new ServerboundCustomPayloadPacket(new DiscardedPayload(id)));
     }
 

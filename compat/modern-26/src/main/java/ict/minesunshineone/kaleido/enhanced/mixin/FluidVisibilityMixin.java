@@ -1,6 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
-import ict.minesunshineone.kaleido.enhanced.LavaSwimClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.LavaSwimming;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -14,11 +14,11 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(FogRenderer.class)
-abstract class LavaSwimFogMixin {
+abstract class FluidVisibilityMixin {
     @Inject(method = "setupFog", at = @At("RETURN"))
     private void kaleido$clearLavaFog(Camera camera, int chunks, DeltaTracker time, float darken, ClientLevel world,
                                       CallbackInfoReturnable<FogData> cir) {
-        if (!(camera.entity() instanceof Player player) || !LavaSwimClientPrediction.active(player)
+        if (!(camera.entity() instanceof Player player) || !LavaSwimming.active(player)
                 || camera.getFluidInCamera() != FogType.LAVA) {
             return;
         }

@@ -1,5 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced;
 
+import ict.minesunshineone.kaleido.enhanced.wire.EffectStatusCache;
 import ict.minesunshineone.kaleido.enhanced.wire.EffectStatusLayout;
 import ict.minesunshineone.kaleido.enhanced.wire.EnhancedEffectNames;
 import ict.minesunshineone.kaleido.enhanced.wire.EnhancedWire;
@@ -13,33 +14,20 @@ import net.minecraft.network.chat.contents.PlainTextContents;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 
-/**
- * Shared state, BossBar filter, fallback decoder, and dirty-cached row split for CustomEffectHud.
- * Zero-allocation fast path when no custom effects are active.
- */
+/** Shared client-thread state for the inventory, top-right HUD and legacy BossBars. */
 public final class CustomEffectState {
-    private static final int MAX_ENTRIES = 72;
+    private static final int MAX_CACHED_ORDINARY_BARS = 128;
+    private static WeakReference<ClientPacketListener> owner;
+    private static final EffectStatusCache<Component, SyncedEffect> CACHE = new EffectStatusCache<>();
+    private static EffectRows rows = EffectRows.EMPTY;
+    private static List<LerpingBossEvent> ordinaryBars = List.of();
 
-    private static WeakReference<ClientPacketListener> owner = new WeakReference<>(null);
-    private static final LinkedHashMap<String, List<SyncedEffect>> SOURCES = new LinkedHashMap<>();
-    private static final IdentityHashMap<Component, List<FallbackEntry>> FALLBACK_PARSED = new IdentityHashMap<>();
-
-    // Dirty-flagged cache for authoritative SOURCES snapshot (rebuilt only on packet updates)
-    private static boolean sourcesDirty = true;
-    private static List<SyncedEffect> cachedSourcesAll = List.of();
-    private static List<SyncedEffect> cachedSourcesRow1 = List.of();
-    private static List<SyncedEffect> cachedSourcesRow2 = List.of();
-
-    public static final class SyncedEffect {
-        public final String idString;
+    public static final class SyncedEffect extends EffectStatusCache.Entry {
         public final String namespace;
         public final String path;
         public final int amplifier;
-        public int remainingTicks;
         public final int category;
         public final int rgbColor;
         public final String displayName;
@@ -48,11 +36,10 @@ public final class CustomEffectState {
 
         SyncedEffect(String namespace, String path, int amplifier, int remainingTicks, int category, int rgbColor,
                      String displayName, Component fallbackIcon, String fallbackTime) {
+            super(namespace + ":" + path, remainingTicks);
             this.namespace = namespace;
             this.path = path;
-            this.idString = namespace + ":" + path;
             this.amplifier = amplifier;
-            this.remainingTicks = remainingTicks;
             this.category = category;
             this.rgbColor = rgbColor;
             this.displayName = displayName;
@@ -80,137 +67,87 @@ public final class CustomEffectState {
         }
     }
 
-    private record FallbackEntry(String namespace, String path, int amplifier, int remainingTicks, String timeText, Component icon) { }
-
     private CustomEffectState() { }
 
+    private static void bind(ClientPacketListener listener) {
+        if (owner != null && (listener == null || !owner.refersTo(listener))) clear(null);
+        if (owner == null && listener != null) owner = new WeakReference<>(listener);
+    }
+
     public static void receiveSync(ClientPacketListener listener, byte[] data) {
-        Minecraft mc = Minecraft.getInstance();
-        if (data == null || mc.getConnection() != listener) {
+        if (listener == null || data == null || Minecraft.getInstance().getConnection() != listener) {
             return;
         }
-        if (owner.get() != listener) {
-            SOURCES.clear();
-            owner = new WeakReference<>(listener);
-            sourcesDirty = true;
-        }
+        bind(listener);
         if (data.length == 0) {
-            if (!SOURCES.isEmpty()) {
-                SOURCES.clear();
-                sourcesDirty = true;
-            }
+            CACHE.clear();
+            rows = EffectRows.EMPTY;
             return;
         }
         EnhancedWire.EffectSyncPacket packet = EnhancedWire.EffectSyncPacket.decode(data);
-        if (packet == null) {
-            return;
-        }
-        if (packet.entries().isEmpty()) {
-            if (SOURCES.remove(packet.sourceKey()) != null) {
-                sourcesDirty = true;
-            }
-            return;
-        }
-        List<SyncedEffect> list = new ArrayList<>(packet.entries().size());
-        for (EnhancedWire.EffectEntry entry : packet.entries()) {
-            String rawId = entry.effectId();
-            int colon = rawId.indexOf(':');
-            if (colon <= 0 || colon >= rawId.length() - 1) {
-                continue;
-            }
-            String ns = rawId.substring(0, colon);
-            String path = rawId.substring(colon + 1);
-            if (!isValidResourceSegment(ns, false) || !isValidResourceSegment(path, true)) {
-                continue;
-            }
-            list.add(new SyncedEffect(
-                    ns,
-                    path,
-                    entry.amplifier(),
-                    entry.remainingTicks(),
-                    entry.category(),
-                    entry.rgbColor(),
-                    entry.displayName(),
-                    null,
-                    null
-            ));
-        }
-        if (list.isEmpty()) {
-            SOURCES.remove(packet.sourceKey());
-        } else {
-            SOURCES.put(packet.sourceKey(), list);
-        }
-        sourcesDirty = true;
+        if (packet != null) CACHE.replace(packet, CustomEffectState::decodeSync);
+    }
+
+    private static SyncedEffect decodeSync(EnhancedWire.EffectEntry entry) {
+        String rawId = entry.effectId();
+        int colon = rawId.indexOf(':');
+        if (colon <= 0 || colon >= rawId.length() - 1) return null;
+        String ns = rawId.substring(0, colon);
+        String path = rawId.substring(colon + 1);
+        if (!isValidResourceSegment(ns, false) || !isValidResourceSegment(path, true)) return null;
+        return new SyncedEffect(ns, path, entry.amplifier(), entry.remainingTicks(), entry.category(),
+                entry.rgbColor(), entry.displayName(), null, null);
     }
 
     public static void clear(ClientPacketListener listener) {
-        if (listener == null || owner.get() == listener) {
-            SOURCES.clear();
-            FALLBACK_PARSED.clear();
-            owner.clear();
-            cachedSourcesAll = List.of();
-            cachedSourcesRow1 = List.of();
-            cachedSourcesRow2 = List.of();
-            sourcesDirty = false;
+        if (listener == null || (owner != null && owner.refersTo(listener))) {
+            CACHE.clear();
+            rows = EffectRows.EMPTY;
+            ordinaryBars = List.of();
+            owner = null;
         }
     }
 
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.getConnection() == null || owner.get() != mc.getConnection()) {
-            if (!SOURCES.isEmpty()) {
-                SOURCES.clear();
-                cachedSourcesAll = List.of();
-                cachedSourcesRow1 = List.of();
-                cachedSourcesRow2 = List.of();
-                sourcesDirty = false;
-            }
-            return;
-        }
-        if (mc.isPaused() || SOURCES.isEmpty()) {
-            return;
-        }
-        for (List<SyncedEffect> list : SOURCES.values()) {
-            for (int i = list.size() - 1; i >= 0; i--) {
-                SyncedEffect effect = list.get(i);
-                if (effect.remainingTicks > 0) {
-                    effect.remainingTicks--;
-                }
-            }
-        }
+        bind(mc.getConnection());
+        if (!mc.isPaused()) CACHE.tick();
     }
 
     public static boolean isEffectBossBar(Component title) {
         return title != null && EffectStatusLayout.BOSSBAR_MARKER.equals(title.getStyle().getInsertion());
     }
 
+    private static Component markedTitle(LerpingBossEvent event) {
+        Component title = event.getName();
+        return isEffectBossBar(title) ? title : null;
+    }
+
     public static Collection<LerpingBossEvent> filterOrdinaryBossBars(Collection<LerpingBossEvent> events) {
-        if (events.isEmpty()) {
+        bind(Minecraft.getInstance().getConnection());
+        int count = 0;
+        boolean unchanged = true;
+        for (LerpingBossEvent event : events) {
+            if (markedTitle(event) != null) continue;
+            if (count >= ordinaryBars.size() || ordinaryBars.get(count) != event) unchanged = false;
+            count++;
+        }
+        if (count == events.size()) {
+            ordinaryBars = List.of();
             return events;
         }
-        if (FALLBACK_PARSED.size() > 128) {
-            FALLBACK_PARSED.clear();
-        }
-        ArrayList<LerpingBossEvent> ordinary = null;
-        int index = 0;
+        if (unchanged && count == ordinaryBars.size()) return ordinaryBars;
+        List<LerpingBossEvent> filtered = new ArrayList<>(count);
         for (LerpingBossEvent event : events) {
-            if (isEffectBossBar(event.getName())) {
-                if (ordinary == null) {
-                    ordinary = new ArrayList<>(events.size());
-                    int prior = 0;
-                    for (LerpingBossEvent before : events) {
-                        if (prior++ == index) {
-                            break;
-                        }
-                        ordinary.add(before);
-                    }
-                }
-            } else if (ordinary != null) {
-                ordinary.add(event);
-            }
-            index++;
+            if (markedTitle(event) == null) filtered.add(event);
         }
-        return ordinary == null ? events : ordinary;
+        // Do not retain arbitrarily large collections of unrelated events.
+        if (count > MAX_CACHED_ORDINARY_BARS) {
+            ordinaryBars = List.of();
+            return filtered;
+        }
+        ordinaryBars = List.copyOf(filtered);
+        return ordinaryBars;
     }
 
     public static List<SyncedEffect> activeEffects(Collection<LerpingBossEvent> bossEvents) {
@@ -218,116 +155,21 @@ public final class CustomEffectState {
     }
 
     public static EffectRows activeRows(Collection<LerpingBossEvent> bossEvents) {
-        Minecraft mc = Minecraft.getInstance();
-        boolean hasSources = !SOURCES.isEmpty() && mc.getConnection() != null && owner.get() == mc.getConnection();
-        boolean hasFallbackBar = false;
-        if (bossEvents != null && !bossEvents.isEmpty()) {
-            for (LerpingBossEvent event : bossEvents) {
-                if (isEffectBossBar(event.getName())) {
-                    hasFallbackBar = true;
-                    break;
-                }
+        bind(Minecraft.getInstance().getConnection());
+        List<SyncedEffect> all = CACHE.active(bossEvents, CustomEffectState::markedTitle,
+                CustomEffectState::decodeFallbackBossBar);
+        if (rows.all() == all) return rows;
+        if (all.isEmpty()) {
+            rows = EffectRows.EMPTY;
+        } else {
+            List<SyncedEffect> row1 = new ArrayList<>(all.size());
+            List<SyncedEffect> row2 = new ArrayList<>(4);
+            for (SyncedEffect effect : all) {
+                (effect.isBeneficialOrNeutral() ? row1 : row2).add(effect);
             }
+            rows = new EffectRows(all, List.copyOf(row1), List.copyOf(row2));
         }
-        if (!hasSources && !hasFallbackBar) {
-            return EffectRows.EMPTY;
-        }
-        if (hasSources && !hasFallbackBar) {
-            ensureSourcesCache();
-            return cachedSourcesAll.isEmpty()
-                    ? EffectRows.EMPTY
-                    : new EffectRows(cachedSourcesAll, cachedSourcesRow1, cachedSourcesRow2);
-        }
-
-        // Slow path only when legacy fallback BossBars are present
-        LinkedHashMap<String, SyncedEffect> merged = new LinkedHashMap<>();
-        if (hasSources) {
-            ensureSourcesCache();
-            for (SyncedEffect effect : cachedSourcesAll) {
-                if (merged.size() >= MAX_ENTRIES) {
-                    break;
-                }
-                merged.put(effect.idString, effect);
-            }
-        }
-        for (LerpingBossEvent event : bossEvents) {
-            if (!isEffectBossBar(event.getName())) {
-                continue;
-            }
-            List<FallbackEntry> parsed = FALLBACK_PARSED.computeIfAbsent(event.getName(), CustomEffectState::decodeFallbackBossBar);
-            for (FallbackEntry entry : parsed) {
-                if (merged.size() >= MAX_ENTRIES) {
-                    break;
-                }
-                String key = entry.namespace() + ":" + entry.path();
-                merged.putIfAbsent(key, new SyncedEffect(
-                        entry.namespace(),
-                        entry.path(),
-                        entry.amplifier(),
-                        entry.remainingTicks(),
-                        EnhancedEffectNames.guessFallbackCategory(entry.path()),
-                        -1,
-                        "",
-                        entry.icon(),
-                        entry.timeText()
-                ));
-            }
-        }
-        if (merged.isEmpty()) {
-            return EffectRows.EMPTY;
-        }
-        List<SyncedEffect> all = List.copyOf(merged.values());
-        List<SyncedEffect> row1 = new ArrayList<>(all.size());
-        List<SyncedEffect> row2 = new ArrayList<>(4);
-        for (SyncedEffect effect : all) {
-            if (effect.isBeneficialOrNeutral()) {
-                row1.add(effect);
-            } else {
-                row2.add(effect);
-            }
-        }
-        return new EffectRows(all, row1, row2);
-    }
-
-    private static void ensureSourcesCache() {
-        if (!sourcesDirty) {
-            return;
-        }
-        sourcesDirty = false;
-        if (SOURCES.isEmpty()) {
-            cachedSourcesAll = List.of();
-            cachedSourcesRow1 = List.of();
-            cachedSourcesRow2 = List.of();
-            return;
-        }
-        LinkedHashMap<String, SyncedEffect> merged = new LinkedHashMap<>();
-        for (List<SyncedEffect> list : SOURCES.values()) {
-            for (SyncedEffect effect : list) {
-                if (merged.size() >= MAX_ENTRIES) {
-                    break;
-                }
-                merged.put(effect.idString, effect);
-            }
-        }
-        if (merged.isEmpty()) {
-            cachedSourcesAll = List.of();
-            cachedSourcesRow1 = List.of();
-            cachedSourcesRow2 = List.of();
-            return;
-        }
-        List<SyncedEffect> all = List.copyOf(merged.values());
-        List<SyncedEffect> r1 = new ArrayList<>(all.size());
-        List<SyncedEffect> r2 = new ArrayList<>(4);
-        for (SyncedEffect effect : all) {
-            if (effect.isBeneficialOrNeutral()) {
-                r1.add(effect);
-            } else {
-                r2.add(effect);
-            }
-        }
-        cachedSourcesAll = all;
-        cachedSourcesRow1 = List.copyOf(r1);
-        cachedSourcesRow2 = List.copyOf(r2);
+        return rows;
     }
 
     public static MutableComponent resolveDisplayName(SyncedEffect effect, Minecraft mc) {
@@ -339,7 +181,7 @@ public final class CustomEffectState {
         return base;
     }
 
-    private static List<FallbackEntry> decodeFallbackBossBar(Component title) {
+    private static List<SyncedEffect> decodeFallbackBossBar(Component title) {
         if (title.getContents() != PlainTextContents.EMPTY) {
             return List.of();
         }
@@ -347,7 +189,7 @@ public final class CustomEffectState {
         if (parts.size() < 2 || parts.size() > 23) {
             return List.of();
         }
-        List<FallbackEntry> result = new ArrayList<>(6);
+        List<SyncedEffect> result = new ArrayList<>(6);
         int i = 0;
         while (i < parts.size()) {
             if (result.size() >= 6 || i + 1 >= parts.size()) {
@@ -377,9 +219,9 @@ public final class CustomEffectState {
                     icon.getStyle().getInsertion(), plainText);
             if (marker != null && isValidResourceSegment(marker.namespace(), false)
                     && isValidResourceSegment(marker.path(), true)) {
-                result.add(new FallbackEntry(
-                        marker.namespace(), marker.path(), marker.amplifier(),
-                        marker.remainingTicks(), marker.timeText(), icon));
+                result.add(new SyncedEffect(marker.namespace(), marker.path(), marker.amplifier(),
+                        marker.remainingTicks(), EnhancedEffectNames.guessFallbackCategory(marker.path()),
+                        -1, "", icon, marker.timeText()));
             }
         }
         return List.copyOf(result);

@@ -17,7 +17,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.lang.ref.WeakReference;
 
-public final class CaptainClientPrediction {
+public final class WaterSurfaceMotion {
     private static WeakReference<ClientPacketListener> acknowledged = new WeakReference<>(null);
     private static final int[][] OFFSETS = {
             {1, 0, 1}, {1, 0, 0}, {1, -1, 0}, {1, 0, -1},
@@ -25,14 +25,15 @@ public final class CaptainClientPrediction {
             {-1, 0, 1}, {-1, 0, 0}, {-1, -1, 0}, {-1, 0, -1}
     };
 
-    private CaptainClientPrediction() { }
+    private WaterSurfaceMotion() { }
 
-    public static void offer(ClientPacketListener listener, byte[] data) {
+    public static void offer(ClientPacketListener listener, EnhancedPayloads packet) {
+        byte[] data = packet.data();
         if (data == null || data.length != 0 || Minecraft.getInstance().getConnection() != listener || acknowledged.get() == listener) {
             return;
         }
         acknowledged = new WeakReference<>(listener);
-        listener.send(new ServerboundCustomPayloadPacket(new DiscardedPayload(EnhancedPayloads.CAPTAIN_OFFER.id())));
+        listener.send(new ServerboundCustomPayloadPacket(new DiscardedPayload(packet.type().id())));
     }
 
     public static void clear(ClientPacketListener listener) {

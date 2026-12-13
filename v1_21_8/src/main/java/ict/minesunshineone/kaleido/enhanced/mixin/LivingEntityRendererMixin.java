@@ -2,7 +2,7 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import ict.minesunshineone.kaleido.enhanced.GrassStealthRenderState;
-import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
 import ict.minesunshineone.kaleido.enhanced.ReverseGravityRenderState;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
@@ -18,7 +18,7 @@ abstract class LivingEntityRendererMixin {
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V",
             at = @At("RETURN"))
     private void kaleido$extractReversedModel(LivingEntity actor, LivingEntityRenderState state, float partialTick, CallbackInfo ci) {
-        ((ReverseGravityRenderState) state).kaleido$reverseGravity(ReverseGravityClientPrediction.active(actor));
+        ((ReverseGravityRenderState) state).kaleido$reverseGravity(InvertedGravity.active(actor));
     }
 
     @Inject(method = "render(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",

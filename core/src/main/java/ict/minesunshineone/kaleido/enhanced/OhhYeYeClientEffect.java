@@ -9,16 +9,14 @@ import net.minecraft.world.entity.LivingEntity;
 
 import java.lang.ref.WeakReference;
 
-/**
- * WorldLiquor smc:ohh_ye_ye (ict_kaleidoscope:ohh_ye_ye/tracked_v1):
- * 1) Spreads continuous Y-axis spin + bouncy tanh-sine squash-and-stretch (+/-25%) to all LivingEntity within 16 blocks.
- * 2) Plays looping 3D positional kaleidoscope_world_liquor:music_disc_friends_drink (range 64 blocks).
- */
+/** Area animation membership refreshes at 10 Hz; motion and positional audio remain continuous. */
 public final class OhhYeYeClientEffect {
     private static final double SPREAD_RANGE = 16.0;
     private static final double HEAR_RANGE_SQR = 4096.0; // 64^2
 
     private static final IntOpenHashSet BUFFED_IDS = new IntOpenHashSet();
+    private static final IntOpenHashSet LAST_SOURCES = new IntOpenHashSet();
+    private static int ticksUntilScan;
     private static final IntOpenHashSet AFFECTED_IDS = new IntOpenHashSet();
     private static final IntOpenHashSet AUDIBLE_SCRATCH = new IntOpenHashSet();
     private static final Int2ObjectOpenHashMap<OhhYeYeSoundInstance> PLAYING = new Int2ObjectOpenHashMap<>();
@@ -31,44 +29,36 @@ public final class OhhYeYeClientEffect {
         ClientLevel level = mc.level;
         Entity player = mc.player;
         if (level == null || player == null || mc.getConnection() == null) {
-            stopAll(mc);
-            BUFFED_IDS.clear();
-            AFFECTED_IDS.clear();
-            lastLevel.clear();
+            if (lastLevel.get() != null || !PLAYING.isEmpty() || !AFFECTED_IDS.isEmpty()) clear();
             return;
         }
         if (level != lastLevel.get()) {
-            stopAll(mc);
-            BUFFED_IDS.clear();
-            AFFECTED_IDS.clear();
+            clear();
             lastLevel = new WeakReference<>(level);
         }
 
         BUFFED_IDS.clear();
-        AFFECTED_IDS.clear();
         UnifiedTrackedEffect.OHH_YE_YE.collectActiveIds(level, player, BUFFED_IDS);
 
         if (BUFFED_IDS.isEmpty()) {
+            AFFECTED_IDS.clear();
+            LAST_SOURCES.clear();
+            ticksUntilScan = 0;
             if (!PLAYING.isEmpty()) {
                 stopAll(mc);
             }
             return;
         }
 
-        var iter = BUFFED_IDS.intIterator();
-        while (iter.hasNext()) {
-            int sourceId = iter.nextInt();
-            AFFECTED_IDS.add(sourceId);
-            Entity source = level.getEntity(sourceId);
-            if (source != null) {
-                for (Entity nearby : level.getEntities(source, source.getBoundingBox().inflate(SPREAD_RANGE),
-                        e -> e instanceof LivingEntity)) {
-                    AFFECTED_IDS.add(nearby.getId());
-                }
-            }
+        if (ticksUntilScan-- <= 0 || !LAST_SOURCES.equals(BUFFED_IDS)) {
+            ticksUntilScan = 1;
+            LAST_SOURCES.clear();
+            LAST_SOURCES.addAll(BUFFED_IDS);
+            AFFECTED_IDS.clear();
+            collectNearby(level);
         }
 
-        if (!EnhancedConfig.get().ohhYeYeMusicEnabled) {
+        if (!EnhancedConfig.get().ohhYeYeMusicEnabled || !OhhYeYeSoundInstance.available(mc)) {
             if (!PLAYING.isEmpty()) {
                 stopAll(mc);
             }
@@ -107,19 +97,37 @@ public final class OhhYeYeClientEffect {
         }
     }
 
+    private static void collectNearby(ClientLevel level) {
+        var iter = BUFFED_IDS.intIterator();
+        while (iter.hasNext()) {
+            int sourceId = iter.nextInt();
+            AFFECTED_IDS.add(sourceId);
+            Entity source = level.getEntity(sourceId);
+            if (source != null) {
+                for (Entity nearby : level.getEntities(source, source.getBoundingBox().inflate(SPREAD_RANGE),
+                        e -> e instanceof LivingEntity)) {
+                    AFFECTED_IDS.add(nearby.getId());
+                }
+            }
+        }
+    }
+
     public static boolean hasAnyActive() {
         return !AFFECTED_IDS.isEmpty();
     }
 
     public static boolean isAffected(Entity entity) {
-        return entity != null && !AFFECTED_IDS.isEmpty() && AFFECTED_IDS.contains(entity.getId());
+        return entity != null && !AFFECTED_IDS.isEmpty() && entity.level() == lastLevel.get() && AFFECTED_IDS.contains(entity.getId());
     }
 
     public static void clear() {
+        OhhYeYeSoundInstance.invalidate();
         stopAll(Minecraft.getInstance());
         BUFFED_IDS.clear();
         AFFECTED_IDS.clear();
         AUDIBLE_SCRATCH.clear();
+        ticksUntilScan = 0;
+        LAST_SOURCES.clear();
         lastLevel.clear();
     }
 

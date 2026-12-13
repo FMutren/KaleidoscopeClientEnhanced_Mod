@@ -1,7 +1,7 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
-import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockMarker;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockState;
 import ict.minesunshineone.kaleido.enhanced.TropicalClientPrediction;
@@ -63,10 +63,10 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
         }
     }
 
-    // --- WorldLiquor Reverse Gravity ---
+    // --- Reverse Gravity ---
     @Inject(method = "tick", at = @At("HEAD"))
     private void kaleido$reverseAir(CallbackInfo ci) {
-        if ((Object) this instanceof Player player && ReverseGravityClientPrediction.active(player)
+        if ((Object) this instanceof Player player && InvertedGravity.active(player)
                 && !player.getAbilities().flying && !player.isInWater() && !player.isInLava()
                 && !player.hasEffect(MobEffects.LEVITATION)) {
             double boost = player.hasEffect(MobEffects.SLOW_FALLING) ? 0.09 : 0.16;
@@ -76,14 +76,14 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void kaleido$ceilingGround(CallbackInfo ci) {
-        if ((Object) this instanceof Player player && ReverseGravityClientPrediction.active(player)) {
+        if ((Object) this instanceof Player player && InvertedGravity.active(player)) {
             player.setOnGround(!player.level().noCollision(player.getBoundingBox().move(0.0, 0.1, 0.0)));
         }
     }
 
     @Inject(method = "travel", at = @At("TAIL"))
     private void kaleido$reverseLevitation(Vec3 input, CallbackInfo ci) {
-        if ((Object) this instanceof Player player && ReverseGravityClientPrediction.active(player)
+        if ((Object) this instanceof Player player && InvertedGravity.active(player)
                 && !player.getAbilities().flying && !player.isInWater() && !player.isInLava()) {
             MobEffectInstance levitation = player.getEffect(MobEffects.LEVITATION);
             if (levitation != null) {
@@ -96,12 +96,12 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
     @ModifyArg(method = "jumpFromGround", index = 1, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(DDD)V"))
     private double kaleido$reverseJump(double velocityY) {
-        return ReverseGravityClientPrediction.active((LivingEntity) (Object) this) ? -velocityY : velocityY;
+        return InvertedGravity.active((LivingEntity) (Object) this) ? -velocityY : velocityY;
     }
 
     @Inject(method = "calculateFallDamage", at = @At("HEAD"), cancellable = true)
     private void kaleido$ignoreReverseFall(double distance, float multiplier, CallbackInfoReturnable<Integer> cir) {
-        if (ReverseGravityClientPrediction.active((LivingEntity) (Object) this)) {
+        if (InvertedGravity.active((LivingEntity) (Object) this)) {
             cir.setReturnValue(0);
         }
     }

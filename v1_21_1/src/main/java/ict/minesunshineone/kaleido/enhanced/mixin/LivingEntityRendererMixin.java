@@ -2,7 +2,7 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import ict.minesunshineone.kaleido.enhanced.GrassClientPrediction;
-import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
@@ -26,7 +26,7 @@ abstract class LivingEntityRendererMixin {
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;pushPose()V", shift = At.Shift.AFTER))
     private void kaleido$submitReversedModel(LivingEntity entity, float entityYaw, float partialTicks, PoseStack pose,
                                              MultiBufferSource buffer, int packedLight, CallbackInfo ci) {
-        if (!ReverseGravityClientPrediction.active(entity)) {
+        if (!InvertedGravity.active(entity)) {
             return;
         }
         pose.scale(1F, -1F, 1F);

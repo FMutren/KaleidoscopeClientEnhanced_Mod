@@ -24,7 +24,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Unified Tavern painting shapes + WorldLiquor glassware carrier shapes on BlockStateBase. */
+/** Unified Tavern painting shapes + glassware carrier shapes on BlockStateBase. */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class BlockShapeMixin {
     @Unique private static final VoxelShape kaleido$floor = Block.box(1, 0, 1, 15, 1, 15);

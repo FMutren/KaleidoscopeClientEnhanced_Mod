@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 
 /**
- * WorldLiquor Hostile Detection (冥视, ict_kaleidoscope:hostile_detection/self_v1):
+ * Hostile Detection (冥视):
  * Client-side isCurrentlyGlowing on all hostile Enemy mobs within 32 blocks.
  */
 public final class HostileDetectionClientEffect {

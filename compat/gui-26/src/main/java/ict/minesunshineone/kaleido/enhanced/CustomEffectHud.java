@@ -87,17 +87,12 @@ public final class CustomEffectHud {
         if (effects.isEmpty()) {
             return;
         }
-        int totalCount = vanillaCount + effects.size();
-        int maxRowWidth = Math.max(25, screenW - 8);
-        int step = 25;
-        if (totalCount * 25 > maxRowWidth && totalCount > 1) {
-            step = Math.max(12, (maxRowWidth - 24) / (totalCount - 1));
-        }
+        int rowWidth = EffectStatusLayout.customRowWidth(screenW, vanillaCount);
+        int step = EffectStatusLayout.rowStep(effects.size(), rowWidth);
 
         for (int i = 0; i < effects.size(); i++) {
             CustomEffectState.SyncedEffect effect = effects.get(i);
-            int slotIndex = vanillaCount + i + 1;
-            int x = screenW - (slotIndex == 1 ? 25 : 25 + (slotIndex - 1) * step);
+            int x = EffectStatusLayout.slotX(rowWidth, i + 1, step);
             if (x < 1) {
                 break;
             }

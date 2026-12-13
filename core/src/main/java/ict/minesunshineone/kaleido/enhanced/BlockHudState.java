@@ -4,6 +4,7 @@ import ict.minesunshineone.kaleido.enhanced.wire.EnhancedWire;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
@@ -43,6 +44,7 @@ public final class BlockHudState {
     private static WeakReference<ClientPacketListener> owner = new WeakReference<>(null);
     private static long receivedAt;
     private static byte[] lastPayload;
+    private static EnhancedWire.BlockHudPacket currentPacket;
     private static PreparedCard currentCard;
     private static float fadeAlpha = 0.0f;
     private static long lastRenderNanos = 0L;
@@ -71,6 +73,7 @@ public final class BlockHudState {
         public final List<PreparedBar> bars;
         public final List<PreparedLine> lines;
 
+        private final Language language = Language.getInstance();
         private Font measuredFont;
         private int cardW;
         private int cardH;
@@ -202,8 +205,9 @@ public final class BlockHudState {
             clear(listener);
             return;
         }
-        boolean wasEmpty = currentCard == null || owner.get() != listener;
-        currentCard = prepare(packet);
+        boolean wasEmpty = currentPacket == null || owner.get() != listener;
+        currentPacket = packet;
+        currentCard = null;
         if (owner.get() != listener) {
             owner = new WeakReference<>(listener);
         }
@@ -216,13 +220,14 @@ public final class BlockHudState {
     }
 
     public static void expire(ClientPacketListener listener) {
-        if (currentCard != null && System.nanoTime() - receivedAt >= LEASE_NANOS) {
+        if (currentPacket != null && System.nanoTime() - receivedAt >= LEASE_NANOS) {
             clear(listener);
         }
     }
 
     public static void clear(ClientPacketListener listener) {
         if (listener == null || owner.get() == listener) {
+            currentPacket = null;
             currentCard = null;
             lastPayload = null;
             lastRenderNanos = 0L;
@@ -231,16 +236,24 @@ public final class BlockHudState {
         }
     }
 
+    // The server can renew an unchanged card. Keep its packet, lease and fade across reloads.
+    public static void invalidateResources() {
+        currentCard = null;
+    }
+
     public static PreparedCard currentCard(Minecraft mc) {
-        PreparedCard card = currentCard;
-        if (card == null) {
+        if (currentPacket == null) {
             fadeAlpha = 0.0f;
             return null;
         }
-        if (mc.player == null || mc.getConnection() != owner.get() || McCompat.hasOpenScreen(mc)) {
+        if (mc.player == null || mc.getConnection() == null || mc.getConnection() != owner.get() || McCompat.hasOpenScreen(mc)) {
             return null;
         }
-        return card;
+        // Re-resolve translation fallbacks and sprites as well as the per-font layout.
+        if (currentCard == null || currentCard.language != Language.getInstance()) {
+            currentCard = prepare(currentPacket);
+        }
+        return currentCard;
     }
 
     public static float advanceAlpha() {

@@ -3,6 +3,7 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 import ict.minesunshineone.kaleido.enhanced.BossEventsAccessor;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectHud;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectState;
+import ict.minesunshineone.kaleido.enhanced.EffectInventoryCache;
 import ict.minesunshineone.kaleido.enhanced.EnhancedConfig;
 import ict.minesunshineone.kaleido.enhanced.wire.EffectStatusLayout;
 import net.minecraft.client.Minecraft;
@@ -16,7 +17,6 @@ import net.minecraft.client.resources.MobEffectTextureManager;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffectUtil;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,12 +26,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-/** Merges ALL 58 public + private custom effects cleanly into the vanilla 1.21.3-1.21.5 EffectsInInventory panel. */
+/** Merges synced effects cleanly into the vanilla 1.21.3-1.21.5 EffectsInInventory panel. */
 @Mixin(EffectsInInventory.class)
 abstract class EffectInventoryMixin {
     @Unique private static final ResourceLocation KALEIDO_BG_LARGE = ResourceLocation.withDefaultNamespace("container/inventory/effect_background_large");
@@ -39,6 +37,8 @@ abstract class EffectInventoryMixin {
 
     @Shadow @Final private AbstractContainerScreen<?> screen;
     @Shadow @Final private Minecraft minecraft;
+
+    @Unique private EffectInventoryCache kaleido$panel;
 
     @Invoker("getEffectName")
     abstract Component kaleido$nativeName(MobEffectInstance effect);
@@ -61,21 +61,25 @@ abstract class EffectInventoryMixin {
             return;
         }
 
-        var normal = new ArrayList<>(mc.player.getActiveEffects());
-        Collections.sort(normal);
+        if (this.kaleido$panel == null) {
+            this.kaleido$panel = new EffectInventoryCache(this::kaleido$nativeName);
+        }
+        float tickRate = mc.level.tickRateManager().tickrate();
+        var normal = this.kaleido$panel.prepare(mc, extra, tickRate);
         int total = normal.size() + extra.size();
         boolean fullSize = available >= 120;
         int spacing = EffectStatusLayout.inventorySpacing(total);
         int y = geom.kaleido$top();
-        float tickRate = mc.level.tickRateManager().tickrate();
         Font font = mc.font;
         MobEffectTextureManager sprites = mc.getMobEffectTextures();
 
         List<Component> hoveredTooltip = null;
 
-        for (MobEffectInstance effect : normal) {
-            Component name = kaleido$nativeName(effect);
-            Component clock = MobEffectUtil.formatDuration(effect, 1.0f, tickRate);
+        for (int i = 0; i < normal.size(); i++) {
+            var row = normal.get(i);
+            MobEffectInstance effect = row.effect();
+            Component name = row.text().name();
+            Component clock = row.text().clock();
             if (fullSize) {
                 graphics.blitSprite(RenderType::guiTextured, KALEIDO_BG_LARGE, x, y, 120, 32);
             } else {
@@ -87,14 +91,16 @@ abstract class EffectInventoryMixin {
                 graphics.drawString(font, name, x + 10 + 18, y + 6, 0xFFFFFF);
                 graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0x7F7F7F);
             } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY < y + spacing) {
-                hoveredTooltip = List.of(name, clock);
+                hoveredTooltip = row.text().tooltip();
             }
             y += spacing;
         }
 
-        for (CustomEffectState.SyncedEffect effect : extra) {
-            Component name = CustomEffectHud.resolveDisplayName(effect, mc);
-            Component clock = Component.literal(effect.formattedDuration(tickRate));
+        for (int i = 0; i < extra.size(); i++) {
+            CustomEffectState.SyncedEffect effect = extra.get(i);
+            var text = this.kaleido$panel.custom(i);
+            Component name = text.name();
+            Component clock = text.clock();
             if (fullSize) {
                 graphics.blitSprite(RenderType::guiTextured, KALEIDO_BG_LARGE, x, y, 120, 32);
             } else {
@@ -105,7 +111,7 @@ abstract class EffectInventoryMixin {
                 graphics.drawString(font, name, x + 10 + 18, y + 6, 0xFFFFFF);
                 graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0x7F7F7F);
             } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY < y + spacing) {
-                hoveredTooltip = List.of(name, clock);
+                hoveredTooltip = text.tooltip();
             }
             y += spacing;
         }

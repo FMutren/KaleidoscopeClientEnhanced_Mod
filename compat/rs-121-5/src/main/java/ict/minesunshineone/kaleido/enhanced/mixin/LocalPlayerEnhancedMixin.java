@@ -4,8 +4,8 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.FlatulenceClientEffect;
 import ict.minesunshineone.kaleido.enhanced.GhostClientEffect;
-import ict.minesunshineone.kaleido.enhanced.MultiJumpClientPrediction;
-import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.AirJumpMotion;
+import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,11 +25,11 @@ abstract class LocalPlayerEnhancedMixin {
     @Inject(method = "applyInput", at = @At("RETURN"))
     private void kaleido$predictInput(CallbackInfo ci) {
         LocalPlayer self = (LocalPlayer) (Object) this;
-        boolean reversed = ReverseGravityClientPrediction.active(self);
+        boolean reversed = InvertedGravity.active(self);
         if (reversed) {
             self.xxa = -self.xxa;
         }
-        if (MultiJumpClientPrediction.tryJump(self, reversed)) {
+        if (AirJumpMotion.tryJump(self, reversed)) {
             self.jumpFromGround();
             self.fallDistance = 0;
         }
@@ -40,7 +40,7 @@ abstract class LocalPlayerEnhancedMixin {
             target = "Lnet/minecraft/client/player/LocalPlayer;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
     private Vec3 kaleido$reverseFlyingInput(Vec3 desired) {
         LocalPlayer self = (LocalPlayer) (Object) this;
-        if (!ReverseGravityClientPrediction.active(self)) {
+        if (!InvertedGravity.active(self)) {
             return desired;
         }
         return desired.add(0.0, -2.0 * (desired.y - self.getDeltaMovement().y), 0.0);

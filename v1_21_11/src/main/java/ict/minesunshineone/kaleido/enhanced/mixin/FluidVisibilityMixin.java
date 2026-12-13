@@ -1,6 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
-import ict.minesunshineone.kaleido.enhanced.LavaSwimClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.LavaSwimming;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,13 +15,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LavaFogEnvironment.class)
-abstract class LavaSwimFogMixin {
+abstract class FluidVisibilityMixin {
     private static final int WARM_CLEAR_LAVA_COLOR = ARGB.colorFromFloat(1.0f, 0.9f, 0.6f, 0.3f);
 
     @Inject(method = "getBaseColor", at = @At("HEAD"), cancellable = true)
     private void kaleido$warmLavaFogColor(ClientLevel level, Camera camera, int renderDistance, float partialTick,
                                           CallbackInfoReturnable<Integer> cir) {
-        if (camera.entity() instanceof Player player && LavaSwimClientPrediction.active(player)) {
+        if (camera.entity() instanceof Player player && LavaSwimming.active(player)) {
             cir.setReturnValue(WARM_CLEAR_LAVA_COLOR);
         }
     }
@@ -29,7 +29,7 @@ abstract class LavaSwimFogMixin {
     @Inject(method = "setupFog", at = @At("TAIL"))
     private void kaleido$clearLavaFog(FogData data, Camera camera, ClientLevel world, float renderDistance,
                                       DeltaTracker time, CallbackInfo ci) {
-        if (!(camera.entity() instanceof Player player) || !LavaSwimClientPrediction.active(player)) {
+        if (!(camera.entity() instanceof Player player) || !LavaSwimming.active(player)) {
             return;
         }
         data.environmentalStart = 0.1f;

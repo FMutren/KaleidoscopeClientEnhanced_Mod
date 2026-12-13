@@ -23,13 +23,14 @@ import net.minecraft.client.renderer.ShapeRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.AbstractMinecartContainer;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
-/** WorldLiquor Treasure Sense X-ray renderer for MC 1.21.10 (lazy RenderPipeline + try/finally cleanup). */
+/** Treasure Sense X-ray renderer for MC 1.21.10 (lazy RenderPipeline + try/finally cleanup). */
 public final class TreasureSenseClientEffect {
     public static final int GOLD_ARGB = TreasureSenseState.GOLD_ARGB;
     public static final int GOLD_RGB = TreasureSenseState.GOLD_RGB;
@@ -137,6 +138,6 @@ public final class TreasureSenseClientEffect {
     }
 
     public static boolean isTreasureMinecart(Entity entity) {
-        return TreasureSenseState.isTreasureMinecart(entity);
+        return entity instanceof AbstractMinecartContainer && TreasureSenseState.isTreasureMinecart(entity);
     }
 }

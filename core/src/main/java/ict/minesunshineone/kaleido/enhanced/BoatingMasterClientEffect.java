@@ -12,7 +12,7 @@ import java.lang.ref.WeakReference;
 import java.util.UUID;
 
 /**
- * WorldLiquor Boating Master (船长的祝福, ict_kaleidoscope:boating_master/self_v1):
+ * Boating Master (船长的祝福):
  * Scales local boat horizontal velocity by (1.3 + min(1.0, amp * 0.2)), capped at 1.2 blocks/tick,
  * and brakes by 0.85x when forward input is released.
  */

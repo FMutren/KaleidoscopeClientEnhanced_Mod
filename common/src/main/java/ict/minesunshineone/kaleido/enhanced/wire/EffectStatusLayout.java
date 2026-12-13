@@ -15,17 +15,28 @@ public final class EffectStatusLayout {
     private EffectStatusLayout() { }
 
     public static String formatDuration(int remainingTicks, float tickRate) {
+        return formatSeconds(durationSeconds(remainingTicks, tickRate));
+    }
+
+    public static int durationSeconds(int remainingTicks, float tickRate) {
         int ticks = Math.max(0, remainingTicks);
         float rate = tickRate > 0.0f ? tickRate : 20.0f;
-        int totalSeconds = (int) Math.floor(ticks / rate);
+        return (int) (ticks / rate);
+    }
+
+    public static String formatSeconds(int totalSeconds) {
         int minutes = totalSeconds / 60;
         int seconds = totalSeconds % 60;
         if (minutes >= 60) {
             int hours = minutes / 60;
             minutes = minutes % 60;
-            return String.format("%d:%02d:%02d", hours, minutes, seconds);
+            return hours + ":" + twoDigits(minutes) + ":" + twoDigits(seconds);
         }
-        return String.format("%d:%02d", minutes, seconds);
+        return minutes + ":" + twoDigits(seconds);
+    }
+
+    private static String twoDigits(int value) {
+        return value < 10 ? "0" + value : Integer.toString(value);
     }
 
     public static int parseDurationTicks(String timeStr) {
@@ -56,6 +67,11 @@ public final class EffectStatusLayout {
         return Math.clamp(base + osc, 0.0f, 1.0f);
     }
 
+    /** Vanilla draws each visible icon at width - 25 * n, even when our row is compressed. */
+    public static int customRowWidth(int screenWidth, int vanillaCount) {
+        return (int) Math.max(0L, screenWidth - 25L * Math.max(0, vanillaCount));
+    }
+
     public static int rowStep(int totalCount, int screenWidth) {
         int maxRowWidth = Math.max(25, screenWidth - 8);
         int step = 25;
@@ -66,7 +82,7 @@ public final class EffectStatusLayout {
     }
 
     public static int slotX(int screenWidth, int slotIndex, int step) {
-        return screenWidth - (slotIndex == 1 ? 25 : 25 + (slotIndex - 1) * step);
+        return screenWidth - 25 - (slotIndex - 1) * step;
     }
 
     public static int inventorySpacing(int totalCount) {

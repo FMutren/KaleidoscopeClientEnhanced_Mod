@@ -1,16 +1,26 @@
 package ict.minesunshineone.kaleido.enhanced;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 
-/** Looping 3D positional sound instance following an smc:ohh_ye_ye carrier (MC 1.21.1-1.21.10). */
+/** Looping 3D positional sound instance following a tracked carrier (MC 1.21–26.3). */
 public final class OhhYeYeSoundInstance extends AbstractTickableSoundInstance {
-    private static final SoundEvent SOUND = SoundEvent.createVariableRangeEvent(
-            ResourceLocation.fromNamespaceAndPath("kaleidoscope_world_liquor", "music_disc_friends_drink"));
+    private static final String PATH = "effects/dance_loop";
+    private static final SoundEvent SOUND = SoundEvent.createVariableRangeEvent(ClientIds.of("ict_kaleidoscope", PATH));
+    private static Boolean present;
+
+    static boolean available(Minecraft mc) {
+        if (present == null) present = mc.getSoundManager().getSoundEvent(ClientIds.of("ict_kaleidoscope", PATH)) != null;
+        return present;
+    }
+
+    static void invalidate() {
+        present = null;
+    }
 
     private final LivingEntity entity;
 

@@ -6,8 +6,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
-public final class ReverseGravityClientPrediction {
-    private ReverseGravityClientPrediction() { }
+public final class InvertedGravity {
+    private InvertedGravity() { }
 
     public static boolean active(Entity entity) {
         return entity instanceof Player && UnifiedTrackedEffect.REVERSE_GRAVITY.active(entity);

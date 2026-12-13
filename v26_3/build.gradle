@@ -7,3 +7,19 @@ rootProject.ext.configureUnobfTarget(project, [
     loaderVersion: '0.19.3',
     compatLayers : ['id-ident', 'gui-26', 'cpl-hud', 'rs-121-3', 'rs-121-5', 'rs-121-8', 'avatar-121-10', 'modern-121-11', 'modern-26', 'modern-26-2'],
 ])
+
+// Exercise the actual Mojang stream codec without launching a game or reading a player profile.
+tasks.register('verifyClientPayloads', JavaExec) {
+    group = 'verification'
+    dependsOn testClasses
+    classpath = sourceSets.test.output + sourceSets.main.output + sourceSets.main.compileClasspath
+    mainClass = 'ict.minesunshineone.kaleido.enhanced.PayloadContract'
+    workingDir = layout.buildDirectory.get().asFile
+}
+tasks.named('test') {
+    enabled = false
+}
+tasks.named('check') {
+    dependsOn tasks.named('verifyClientPayloads')
+}
+rootProject.tasks.named('buildAllClientJars') { dependsOn ':v26_3:verifyClientPayloads' }

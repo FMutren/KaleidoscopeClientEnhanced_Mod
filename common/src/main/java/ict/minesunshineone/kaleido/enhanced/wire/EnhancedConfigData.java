@@ -1,11 +1,14 @@
 package ict.minesunshineone.kaleido.enhanced.wire;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.util.LinkedHashMap;
-import java.util.Locale;
+import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.regex.Matcher;
@@ -18,9 +21,12 @@ import java.util.regex.Pattern;
 public final class EnhancedConfigData {
     public static final String FILE_NAME = "kaleidoscope_client_enhanced.json";
 
-    private static final Pattern ENTRY_PATTERN = Pattern.compile(
-            "\"([A-Za-z0-9_]+)\"\\s*:\\s*(true|false|-?[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)"
-    );
+    private static final int MAX_BYTES = 64 * 1024;
+    private static final String WS = "[ \\t\\r\\n]*+";
+    private static final Pattern OBJECT = Pattern.compile(WS + "\\{" + WS + "(.*)\\}" + WS, Pattern.DOTALL);
+    // Flat schema: simple option names and JSON booleans/numbers only.
+    private static final Pattern ENTRY = Pattern.compile(WS + "\"([A-Za-z0-9_]+)\"" + WS + ":" + WS
+            + "(true|false|-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)" + WS);
 
     public boolean vanillaTopRightEffectHud = true;
     public boolean inventoryEffectPanelEnabled = true;
@@ -38,18 +44,30 @@ public final class EnhancedConfigData {
     public EnhancedConfigData() { }
 
     public void sanitize() {
-        if (!Float.isFinite(this.tipsyRollMultiplier) || this.tipsyRollMultiplier < 0.0f) {
-            this.tipsyRollMultiplier = 1.0f;
-        } else if (this.tipsyRollMultiplier > 3.0f) {
-            this.tipsyRollMultiplier = 3.0f;
-        }
-        if (!Float.isFinite(this.tipsyVignetteStrength) || this.tipsyVignetteStrength < 0.0f) {
-            this.tipsyVignetteStrength = 1.0f;
-        } else if (this.tipsyVignetteStrength > 2.0f) {
-            this.tipsyVignetteStrength = 2.0f;
-        }
-        this.blockHudOffsetX = Math.clamp(this.blockHudOffsetX, -400, 400);
-        this.blockHudOffsetY = Math.clamp(this.blockHudOffsetY, -300, 300);
+        this.blockHudOffsetX = offsetX();
+        this.blockHudOffsetY = offsetY();
+        this.tipsyRollMultiplier = rollMultiplier();
+        this.tipsyVignetteStrength = vignetteStrength();
+    }
+
+    private int offsetX() {
+        return Math.clamp(blockHudOffsetX, -400, 400);
+    }
+
+    private int offsetY() {
+        return Math.clamp(blockHudOffsetY, -300, 300);
+    }
+
+    private float rollMultiplier() {
+        return boundedStrength(tipsyRollMultiplier, 3.0f);
+    }
+
+    private float vignetteStrength() {
+        return boundedStrength(tipsyVignetteStrength, 2.0f);
+    }
+
+    private static float boundedStrength(float value, float max) {
+        return Float.isFinite(value) && value >= 0.0f ? Math.min(value, max) : 1.0f;
     }
 
     public String toJson() {
@@ -59,11 +77,11 @@ public final class EnhancedConfigData {
         sb.append("  \"inventoryEffectPanelEnabled\": ").append(this.inventoryEffectPanelEnabled).append(",\n");
         sb.append("  \"blockHudEnabled\": ").append(this.blockHudEnabled).append(",\n");
         sb.append("  \"blockHudBottomCounter\": ").append(this.blockHudBottomCounter).append(",\n");
-        sb.append("  \"blockHudOffsetX\": ").append(this.blockHudOffsetX).append(",\n");
-        sb.append("  \"blockHudOffsetY\": ").append(this.blockHudOffsetY).append(",\n");
-        sb.append("  \"tipsyRollMultiplier\": ").append(formatFloat(this.tipsyRollMultiplier)).append(",\n");
+        sb.append("  \"blockHudOffsetX\": ").append(offsetX()).append(",\n");
+        sb.append("  \"blockHudOffsetY\": ").append(offsetY()).append(",\n");
+        sb.append("  \"tipsyRollMultiplier\": ").append(rollMultiplier()).append(",\n");
         sb.append("  \"tipsyVignetteEnabled\": ").append(this.tipsyVignetteEnabled).append(",\n");
-        sb.append("  \"tipsyVignetteStrength\": ").append(formatFloat(this.tipsyVignetteStrength)).append(",\n");
+        sb.append("  \"tipsyVignetteStrength\": ").append(vignetteStrength()).append(",\n");
         sb.append("  \"hotFoodBadgeEnabled\": ").append(this.hotFoodBadgeEnabled).append(",\n");
         sb.append("  \"ohhYeYeMusicEnabled\": ").append(this.ohhYeYeMusicEnabled).append(",\n");
         sb.append("  \"treasureSenseXrayEnabled\": ").append(this.treasureSenseXrayEnabled).append('\n');
@@ -71,22 +89,30 @@ public final class EnhancedConfigData {
         return sb.toString();
     }
 
-    private static String formatFloat(float value) {
-        return String.format(Locale.ROOT, "%s", value);
-    }
-
     public static EnhancedConfigData fromJson(String json) {
-        if (json == null) {
-            throw new IllegalArgumentException("null config json");
+        if (json == null || json.length() > MAX_BYTES) {
+            throw new IllegalArgumentException("Missing or oversized config JSON");
         }
-        String trimmed = json.trim();
-        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
-            throw new IllegalArgumentException("config json must be an object");
+        Matcher object = OBJECT.matcher(json);
+        if (!object.matches()) {
+            throw new IllegalArgumentException("Config JSON must be a single object");
         }
-        Map<String, String> values = new LinkedHashMap<>();
-        Matcher matcher = ENTRY_PATTERN.matcher(trimmed);
-        while (matcher.find()) {
-            values.put(matcher.group(1), matcher.group(2));
+        String body = object.group(1);
+        Matcher entry = ENTRY.matcher(body);
+        Map<String, String> values = new HashMap<>();
+        int pos = 0;
+        while (pos < body.length()) {
+            if (pos != 0 && body.charAt(pos++) != ',') {
+                throw new IllegalArgumentException("Expected comma between config entries");
+            }
+            if (!entry.region(pos, body.length()).lookingAt()) {
+                throw new IllegalArgumentException("Invalid config entry at offset " + (object.start(1) + pos));
+            }
+            String key = entry.group(1);
+            if (values.putIfAbsent(key, entry.group(2)) != null) {
+                throw new IllegalArgumentException("Duplicate config key: " + key);
+            }
+            pos = entry.end();
         }
         EnhancedConfigData config = new EnhancedConfigData();
         config.vanillaTopRightEffectHud = parseBool(values, "vanillaTopRightEffectHud", config.vanillaTopRightEffectHud);
@@ -106,28 +132,24 @@ public final class EnhancedConfigData {
     }
 
     public static EnhancedConfigData loadOrCreate(Path path, BiConsumer<String, Throwable> warn) {
-        EnhancedConfigData config = new EnhancedConfigData();
-        if (Files.isRegularFile(path)) {
-            try {
-                config = fromJson(Files.readString(path, StandardCharsets.UTF_8));
-            } catch (Exception error) {
-                if (warn != null) {
-                    warn.accept("Failed to read " + path + "; using defaults", error);
-                }
+        EnhancedConfigData defaults = new EnhancedConfigData();
+        try {
+            if (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
+                return read(path);
+            }
+            defaults.write(path, false);
+        } catch (IOException | IllegalArgumentException | SecurityException | UnsupportedOperationException error) {
+            if (warn != null) {
+                warn.accept("Failed to load or create " + path + "; using defaults", error);
             }
         }
-        config.sanitize();
-        config.save(path, warn);
-        return config;
+        return defaults;
     }
 
     public static EnhancedConfigData reloadIfPresent(Path path, BiConsumer<String, Throwable> warn) {
-        if (!Files.isRegularFile(path)) {
-            return null;
-        }
         try {
-            return fromJson(Files.readString(path, StandardCharsets.UTF_8));
-        } catch (Exception error) {
+            return Files.notExists(path, LinkOption.NOFOLLOW_LINKS) ? null : read(path);
+        } catch (IOException | IllegalArgumentException | SecurityException | UnsupportedOperationException error) {
             if (warn != null) {
                 warn.accept("Failed to reload " + path + "; retaining current options", error);
             }
@@ -135,52 +157,77 @@ public final class EnhancedConfigData {
         }
     }
 
+    private static EnhancedConfigData read(Path path) throws IOException {
+        if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Not a regular config file: " + path);
+        }
+        try (var input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = input.readNBytes(MAX_BYTES + 1);
+            if (bytes.length > MAX_BYTES) {
+                throw new IOException("Config exceeds " + MAX_BYTES + " bytes");
+            }
+            return fromJson(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString());
+        }
+    }
+
     public void save(Path path, BiConsumer<String, Throwable> warn) {
         try {
-            Path parent = path.getParent();
-            if (parent != null) {
-                Files.createDirectories(parent);
-            }
-            Files.writeString(path, toJson(), StandardCharsets.UTF_8);
-        } catch (IOException error) {
+            write(path, true);
+        } catch (IOException | SecurityException | UnsupportedOperationException error) {
             if (warn != null) {
                 warn.accept("Failed to write " + path, error);
             }
         }
     }
 
+    private void write(Path path, boolean replace) throws IOException {
+        Path parent = path.toAbsolutePath().getParent();
+        if (parent == null || (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))) {
+            throw new IOException("Invalid config destination: " + path);
+        }
+        Files.createDirectories(parent);
+        Path temp = Files.createTempFile(parent, FILE_NAME, ".tmp");
+        try {
+            Files.writeString(temp, toJson(), StandardCharsets.UTF_8);
+            if (!replace) {
+                // ATOMIC_MOVE may replace a file created concurrently even without REPLACE_EXISTING.
+                Files.move(temp, path);
+            } else {
+                try {
+                    Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException unsupported) {
+                    Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+
     private static boolean parseBool(Map<String, String> values, String key, boolean fallback) {
-        String raw = values.get(key);
-        if ("true".equals(raw)) {
-            return true;
-        }
-        if ("false".equals(raw)) {
-            return false;
-        }
-        return fallback;
+        return switch (values.get(key)) {
+            case null -> fallback;
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalArgumentException("Expected boolean for " + key);
+        };
     }
 
     private static int parseInt(Map<String, String> values, String key, int fallback) {
         String raw = values.get(key);
-        if (raw == null || "true".equals(raw) || "false".equals(raw)) {
-            return fallback;
-        }
-        try {
-            return Integer.parseInt(raw);
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
+        return raw == null ? fallback : Integer.parseInt(raw);
     }
 
     private static float parseFloat(Map<String, String> values, String key, float fallback) {
         String raw = values.get(key);
-        if (raw == null || "true".equals(raw) || "false".equals(raw)) {
+        if (raw == null) {
             return fallback;
         }
-        try {
-            return Float.parseFloat(raw);
-        } catch (NumberFormatException ignored) {
-            return fallback;
+        float value = Float.parseFloat(raw);
+        if (!Float.isFinite(value)) {
+            throw new IllegalArgumentException("Expected finite number for " + key);
         }
+        return value;
     }
 }

@@ -11,6 +11,7 @@ public final class EnhancedWireContract {
 
     public static void main(String[] args) {
         testTracked();
+        testBindings();
         testEffectSync();
         testBlockHud();
         testHudOptionsAndCache();
@@ -19,8 +20,25 @@ public final class EnhancedWireContract {
         testAmplifierAndGlassware();
         testMathAndStateMachines();
         testConfigJson();
+        EnhancedConfigContract.run();
+        EffectStatusContract.run();
         testEffectCatalogAndLayout();
         System.out.println("EnhancedWireContract: ALL PASSED");
+    }
+
+    private static void testBindings() {
+        var aliases = new CapabilityBindings(Set.of("motion/jumps", "fluid/walk"));
+        var ascii = java.nio.charset.StandardCharsets.US_ASCII;
+        byte[] source = "motion/jumps=example/self_v1\n".getBytes(ascii);
+        check(aliases.accept(source) && aliases.accept(source), "Idempotent capability offer");
+        check(!aliases.accept("fluid/walk=test/tracked\nmotion/jumps=collision".getBytes(ascii))
+                && aliases.lookup("test/tracked") == null, "Conflicting binding rejects entire batch");
+        check(!aliases.accept("fluid/walk=other:channel".getBytes(ascii)), "Namespace escape");
+        check(!aliases.accept("unknown/path=foo".getBytes(ascii)), "Unknown capability");
+        check(!aliases.accept(new byte[4097]), "Oversized capability table");
+        check(aliases.accept("fluid/walk=example/walk\r\n".getBytes(ascii))
+                && "motion/jumps".equals(aliases.lookup("example/self_v1")), "Independent providers");
+        check(new CapabilityBindings(Set.of("motion/jumps")).lookup("example/self_v1") == null, "Session isolation");
     }
 
     private static void testTracked() {
@@ -41,7 +59,7 @@ public final class EnhancedWireContract {
                 "kaleidoscope_tavern",
                 List.of(
                         new EnhancedWire.EffectEntry("kaleidoscope_tavern:slightly_tipsy", 0, 900, EnhancedWire.CAT_NEUTRAL, 0xFFD94A, "effect.kaleidoscope_tavern.slightly_tipsy"),
-                        new EnhancedWire.EffectEntry("smc:ohh_ye_ye", 1, 180, EnhancedWire.CAT_BENEFICIAL, 0x65534F, "哦耶耶～"),
+                        new EnhancedWire.EffectEntry("example:custom", 1, 180, EnhancedWire.CAT_BENEFICIAL, 0x65534F, "示例"),
                         new EnhancedWire.EffectEntry("kaleidoscope_grilling:heavy_metal_poisoning", 0, 12000, EnhancedWire.CAT_HARMFUL, 0x4F555D, "")
                 )
         );
@@ -197,17 +215,16 @@ public final class EnhancedWireContract {
 
     private static void testEffectCatalogAndLayout() {
         Set<String> keys = Set.of("effect.kaleidoscope_nether.ghost_buff");
-        var ghost = EnhancedEffectNames.resolve("kaleidoscope_nether", "ghost", "", "zh_cn", keys::contains, k -> k);
+        var ghost = EnhancedEffectNames.resolve("kaleidoscope_nether", "ghost", "", "zh_cn", keys::contains);
         check(ghost.kind() == EnhancedEffectNames.ResolutionKind.TRANSLATABLE
                 && "effect.kaleidoscope_nether.ghost_buff".equals(ghost.value()), "Legacy Nether _buff fallback");
 
-        var oyy = EnhancedEffectNames.resolve("smc", "ohh_ye_ye", "", "zh_cn", k -> false, k -> k);
-        check(oyy.kind() == EnhancedEffectNames.ResolutionKind.LITERAL && "哦耶耶～".equals(oyy.value()), "smc:ohh_ye_ye zh_cn");
-
-        var spring = EnhancedEffectNames.resolve("kaleidoscope_world_liquor", "bonemeal_spreader", "", "zh_cn",
-                k -> true, k -> "Spring Aura");
-        check(spring.kind() == EnhancedEffectNames.ResolutionKind.TRANSLATABLE_WITH_FALLBACK
-                && "春野之息".equals(spring.fallback()), "WorldLiquor zh_cn legacy");
+        var legacy = EnhancedEffectNames.resolve("example", "custom", "", "zh_cn",
+                "effect.example.custom.zh_cn_legacy"::equals);
+        check(legacy.kind() == EnhancedEffectNames.ResolutionKind.TRANSLATABLE
+                && legacy.value().equals("effect.example.custom.zh_cn_legacy"), "Pack-provided localized alias");
+        var fallback = EnhancedEffectNames.resolve("example", "custom", "Server name", "zh_cn", k -> false);
+        check(fallback.value().equals("Server name"), "Missing translation uses server name");
 
         check("1:30".equals(EffectStatusLayout.formatDuration(1800, 20.0f)), "Duration mm:ss");
         check("1:00:05".equals(EffectStatusLayout.formatDuration(72100, 20.0f)), "Duration h:mm:ss");
@@ -215,8 +232,8 @@ public final class EnhancedWireContract {
         check(EffectStatusLayout.computeBlinkAlpha(300) == 1.0f, "No blink above 10s");
         check(EffectStatusLayout.computeBlinkAlpha(60) <= 1.0f && EffectStatusLayout.computeBlinkAlpha(60) >= 0.0f, "Blink alpha clamped");
 
-        var fb = EffectStatusLayout.parseFallbackMarker("ict_kaleidoscope:status_effect/v1/smc:ohh_ye_ye/1", " 2 0:09");
-        check(fb != null && "smc".equals(fb.namespace()) && "ohh_ye_ye".equals(fb.path())
+        var fb = EffectStatusLayout.parseFallbackMarker("ict_kaleidoscope:status_effect/v1/example:custom/1", " 2 0:09");
+        check(fb != null && "example".equals(fb.namespace()) && "custom".equals(fb.path())
                 && fb.amplifier() == 1 && fb.remainingTicks() == 180, "Fallback bossbar marker parse");
     }
 

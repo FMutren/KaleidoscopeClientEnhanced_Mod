@@ -54,7 +54,7 @@ public final class McCompat {
     }
 
     public static boolean isJumpingLiving(Player player) {
-        return false;
+        return player instanceof LocalPlayer local && isJumping(local);
     }
 
     public static int selectedSlot(Player player) {

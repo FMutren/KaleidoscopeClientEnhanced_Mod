@@ -1,17 +1,24 @@
 package ict.minesunshineone.kaleido.enhanced;
 
+import ict.minesunshineone.kaleido.enhanced.wire.CapabilityBindings;
 import ict.minesunshineone.kaleido.enhanced.wire.EnhancedWire;
 import ict.minesunshineone.kaleido.enhanced.wire.OilPressMotion;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.Identifier;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
-/** Unified registry of all 30 ict_kaleidoscope:* S2C CustomPacketPayload types & codecs (MC 1.21.11-26.3). */
-public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) implements CustomPacketPayload {
+/** Unified registry of ict_kaleidoscope:* S2C CustomPacketPayload types & codecs (MC 1.21–26.3). */
+public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data, boolean extension) implements CustomPacketPayload {
     public static final Type<EnhancedPayloads> TUNDRA_TRACKED = type(EnhancedWire.TUNDRA_TRACKED_CHANNEL);
     public static final Type<EnhancedPayloads> GRASS_STEALTH = type(EnhancedWire.GRASS_STEALTH_CHANNEL);
     public static final Type<EnhancedPayloads> NUMB_SELF = type(EnhancedWire.NUMB_SELF_CHANNEL);
@@ -26,7 +33,7 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) impleme
     public static final Type<EnhancedPayloads> CAPTAIN = type(EnhancedWire.CAPTAIN_CHANNEL);
     public static final Type<EnhancedPayloads> CAPTAIN_OFFER = type(EnhancedWire.CAPTAIN_OFFER_CHANNEL);
     public static final Type<EnhancedPayloads> REVERSE_GRAVITY = type(EnhancedWire.REVERSE_GRAVITY_CHANNEL);
-    public static final Type<EnhancedPayloads> LIQUOR_MOTION_OFFER = type(EnhancedWire.LIQUOR_MOTION_OFFER_CHANNEL);
+    public static final Type<EnhancedPayloads> MOTION_OFFER = type(EnhancedWire.MOTION_OFFER_CHANNEL);
     public static final Type<EnhancedPayloads> MULTI_JUMP = type(EnhancedWire.MULTI_JUMP_CHANNEL);
     public static final Type<EnhancedPayloads> CHEF_APPEARANCE = type(EnhancedWire.CHEF_APPEARANCE_CHANNEL);
     public static final Type<EnhancedPayloads> GLASSWARE_SHAPE = type(EnhancedWire.GLASSWARE_SHAPE_CHANNEL);
@@ -45,7 +52,65 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) impleme
     public static final Type<EnhancedPayloads> BOATING_MASTER = type(EnhancedWire.BOATING_MASTER_CHANNEL);
     public static final Type<EnhancedPayloads> GHOST_SELF = type(EnhancedWire.GHOST_SELF_CHANNEL);
 
+    private static final Type<EnhancedPayloads> BINDINGS = type("capabilities/v1");
+    private static final Map<String, Type<EnhancedPayloads>> CAPABILITIES = List.of(
+            LAVA_SWIM, CAPTAIN, CAPTAIN_OFFER, REVERSE_GRAVITY, MOTION_OFFER, MULTI_JUMP,
+            CHEF_APPEARANCE, GLASSWARE_SHAPE, OHH_YE_YE, TREASURE_SENSE, HOSTILE_DETECTION, BOATING_MASTER
+    ).stream().collect(Collectors.toUnmodifiableMap(t -> {
+        String path = t.id().getPath();
+        return path.substring("cap/".length(), path.length() - "/v1".length());
+    }, Function.identity()));
+
+    static CapabilityBindings newBindings() {
+        CapabilityBindings bindings = new CapabilityBindings(CAPABILITIES.keySet());
+        // Optional local profile for servers predating capability advertisements.
+        var file = FabricLoader.getInstance().getConfigDir().resolve("kaleidoscope_channels.properties");
+        if (Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            try (var input = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                if (!bindings.accept(input.readNBytes(CapabilityBindings.MAX_BYTES + 1))) {
+                    throw new IOException("Invalid channel table");
+                }
+            } catch (IOException | SecurityException ex) {
+                org.slf4j.LoggerFactory.getLogger("KaleidoscopeClientEnhanced").warn("Ignoring local channel table", ex);
+            }
+        }
+        return bindings;
+    }
+
+    static Type<EnhancedPayloads> route(CapabilityBindings bindings, EnhancedPayloads packet) {
+        if (packet.type == BINDINGS) {
+            bindings.accept(packet.data);
+            return null;
+        }
+        if (!packet.extension) return packet.type;
+        String capability = bindings.lookup(packet.type.id().getPath());
+        return capability == null ? null : CAPABILITIES.get(capability);
+    }
+
+    // Resolve on the play thread, not the decoder thread: a manifest and its first update can be in one read.
+    public static FallbackProvider<RegistryFriendlyByteBuf> extensions(FallbackProvider<RegistryFriendlyByteBuf> vanilla) {
+        return id -> {
+            if (!EnhancedWire.NAMESPACE.equals(id.getNamespace())) return vanilla.create(id);
+            Type<EnhancedPayloads> incoming = new Type<>(id);
+            return CustomPacketPayload.<RegistryFriendlyByteBuf, EnhancedPayloads>codec(
+                    (payload, buffer) -> buffer.writeBytes(payload.data),
+                    buffer -> new EnhancedPayloads(incoming, readBounded(buffer, CapabilityBindings.MAX_BYTES), true));
+        };
+    }
+
+    private static byte[] readBounded(FriendlyByteBuf buffer, int limit) {
+        int size = buffer.readableBytes();
+        if (size > limit) {
+            buffer.skipBytes(size);
+            return null;
+        }
+        byte[] bytes = new byte[size];
+        buffer.readBytes(bytes);
+        return bytes;
+    }
+
     public static void registerAll(List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> target) {
+        addVariable(target, BINDINGS);
         addTracked(target, TUNDRA_TRACKED);
         addTracked(target, GRASS_STEALTH);
         addTracked(target, NUMB_SELF);
@@ -60,7 +125,7 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) impleme
         addTracked(target, CAPTAIN);
         addFixed(target, CAPTAIN_OFFER, EnhancedWire.TRACKED_BYTES, true);
         addTracked(target, REVERSE_GRAVITY);
-        addFixed(target, LIQUOR_MOTION_OFFER, 0, false);
+        addFixed(target, MOTION_OFFER, 0, false);
         addFixed(target, MULTI_JUMP, Integer.BYTES, false);
         addTracked(target, CHEF_APPEARANCE);
         addFixed(target, GLASSWARE_SHAPE, 1, false);
@@ -81,7 +146,7 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) impleme
     }
 
     private static Type<EnhancedPayloads> type(String path) {
-        return new Type<>(Identifier.fromNamespaceAndPath(EnhancedWire.NAMESPACE, path));
+        return new Type<>(ClientIds.of(EnhancedWire.NAMESPACE, path));
     }
 
     private static void addTracked(List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> target,
@@ -97,11 +162,11 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) impleme
                     int length = buffer.readableBytes();
                     if (length != bytes && !(length == 0 && allowReset)) {
                         buffer.skipBytes(length);
-                        return new EnhancedPayloads(type, null);
+                        return new EnhancedPayloads(type, null, false);
                     }
                     byte[] body = new byte[length];
                     buffer.readBytes(body);
-                    return new EnhancedPayloads(type, body);
+                    return new EnhancedPayloads(type, body, false);
                 }
         );
         target.add(new CustomPacketPayload.TypeAndCodec<>(type, codec));
@@ -111,16 +176,8 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data) impleme
                                     Type<EnhancedPayloads> type) {
         StreamCodec<FriendlyByteBuf, EnhancedPayloads> codec = CustomPacketPayload.codec(
                 (payload, buffer) -> buffer.writeBytes(payload.data),
-                buffer -> {
-                    int length = buffer.readableBytes();
-                    if (length > EnhancedWire.MAX_VARIABLE_PAYLOAD_BYTES) {
-                        buffer.skipBytes(length);
-                        return new EnhancedPayloads(type, null);
-                    }
-                    byte[] body = new byte[length];
-                    buffer.readBytes(body);
-                    return new EnhancedPayloads(type, body);
-                }
+                buffer -> new EnhancedPayloads(type, readBounded(buffer, type == BINDINGS
+                        ? CapabilityBindings.MAX_BYTES : EnhancedWire.MAX_VARIABLE_PAYLOAD_BYTES), false)
         );
         target.add(new CustomPacketPayload.TypeAndCodec<>(type, codec));
     }

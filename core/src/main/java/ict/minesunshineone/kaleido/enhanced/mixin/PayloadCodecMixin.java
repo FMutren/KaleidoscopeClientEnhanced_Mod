@@ -13,6 +13,13 @@ import java.util.List;
 
 @Mixin(ClientboundCustomPayloadPacket.class)
 abstract class PayloadCodecMixin {
+    @ModifyArg(method = "<clinit>", index = 0, at = @At(value = "INVOKE", ordinal = 0,
+            target = "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;codec(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$FallbackProvider;Ljava/util/List;)Lnet/minecraft/network/codec/StreamCodec;"))
+    private static CustomPacketPayload.FallbackProvider<RegistryFriendlyByteBuf> kaleido$extensions(
+            CustomPacketPayload.FallbackProvider<RegistryFriendlyByteBuf> vanilla) {
+        return EnhancedPayloads.extensions(vanilla);
+    }
+
     @ModifyArg(method = "<clinit>", index = 1, at = @At(value = "INVOKE", ordinal = 0,
             target = "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;codec(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$FallbackProvider;Ljava/util/List;)Lnet/minecraft/network/codec/StreamCodec;"))
     private static List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> kaleido$registerCodecs(

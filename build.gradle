@@ -42,6 +42,7 @@ ext.configureCommonPackaging = { Project sub, String mcVersion ->
         archiveBaseName.set('KaleidoscopeClientEnhanced')
         archiveVersion.set("${rootProject.version}+mc${mcVersion}")
         duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        includeEmptyDirs = false
         from(rootProject.project(':common').sourceSets.main.output)
         preserveFileTimestamps = false
         reproducibleFileOrder = true
@@ -91,10 +92,53 @@ ext.configureUnobfTarget = { Project sub, Map cfg ->
     String loaderVersion = cfg.loaderVersion
     List<String> compatLayers = cfg.compatLayers
 
-    def clientClasspathFile = sub.providers.gradleProperty('tundraClientClasspathFile').orNull
-    def useLocalClasspath = clientClasspathFile != null && !clientClasspathFile.trim().isEmpty()
-
+    // Offline overrides: -PtundraClientClasspathFile_v26_1=... (similarly v26_2/v26_3).
+    // The original unscoped switch is only for the original 26.3 target.
+    def classpathProperty = sub.providers.gradleProperty("tundraClientClasspathFile_${sub.name}")
+    if (sub.name == 'v26_3') {
+        classpathProperty = classpathProperty.orElse(sub.providers.gradleProperty('tundraClientClasspathFile'))
+    }
+    String clientClasspathFile = classpathProperty.orNull?.trim()
+    boolean useLocalClasspath = clientClasspathFile != null && !clientClasspathFile.isEmpty()
+    def localFiles = []
     if (useLocalClasspath) {
+        if (['GITHUB_ACTIONS', 'CI'].any { sub.providers.environmentVariable(it).orNull in ['true', '1'] }) {
+            throw new GradleException('CI builds require Loom-resolved Minecraft dependencies')
+        }
+        def mixinJar = sub.providers.gradleProperty("tundraClientMixinJar_${sub.name}")
+                .orElse(sub.providers.gradleProperty('tundraClientMixinJar')).get()
+        localFiles = sub.file(clientClasspathFile).getText('UTF-8').trim()
+                .split(java.util.regex.Pattern.quote(File.pathSeparator)).collect { sub.file(it) }
+        localFiles.add(sub.file(mixinJar))
+        // Check actual contents, not the filename: two lists can point to the same client.
+        int clients = 0
+        localFiles.each { File file ->
+            if (!file.exists()) {
+                throw new GradleException("${sub.path}: missing classpath entry ${file}")
+            }
+            if (file.isDirectory()) {
+                if (new File(file, 'net/minecraft').isDirectory()) {
+                    throw new GradleException("${sub.path}: use a versioned Minecraft JAR instead of ${file}")
+                }
+                return
+            }
+            new java.util.zip.ZipFile(file).withCloseable { zip ->
+                boolean client = zip.getEntry('net/minecraft/client/Minecraft.class') != null
+                if (client || zip.getEntry('net/minecraft/world/entity/Entity.class') != null) {
+                    def entry = zip.getEntry('version.json')
+                    def id = entry == null ? null : zip.getInputStream(entry).withCloseable { stream ->
+                        new groovy.json.JsonSlurper().parse(stream).id
+                    }
+                    if (id != mcVersion) {
+                        throw new GradleException("${sub.path}: expected Minecraft ${mcVersion}, found ${id} in ${file}")
+                    }
+                    if (client) clients++
+                }
+            }
+        }
+        if (clients != 1) {
+            throw new GradleException("${sub.path}: expected exactly one Minecraft ${mcVersion} client JAR")
+        }
         sub.apply plugin: 'java'
     } else {
         sub.apply plugin: 'net.fabricmc.fabric-loom'
@@ -114,9 +158,7 @@ ext.configureUnobfTarget = { Project sub, Map cfg ->
     sub.dependencies {
         implementation rootProject.project(':common')
         if (useLocalClasspath) {
-            def mixinJar = sub.providers.gradleProperty('tundraClientMixinJar').get()
-            compileOnly sub.files(sub.file(clientClasspathFile).getText('UTF-8').trim().split(java.util.regex.Pattern.quote(File.pathSeparator)))
-            compileOnly sub.files(mixinJar)
+            compileOnly sub.files(localFiles)
         } else {
             minecraft "com.mojang:minecraft:${mcVersion}"
             implementation "net.fabricmc:fabric-loader:${loaderVersion}"
@@ -140,10 +182,13 @@ tasks.named('check') {
     dependsOn ':common:check'
 }
 
-def collectClientJars = tasks.register('collectClientJars', Copy) {
+def collectClientJars = tasks.register('collectClientJars', Sync) {
     group = 'build'
     description = 'Collects all built per-version KaleidoscopeClientEnhanced JARs into build/libs/.'
     into layout.buildDirectory.dir('libs')
+    // Also remove files added externally since the previous run (e.g. SHA256SUMS.txt).
+    outputs.upToDateWhen { false }
+    duplicatesStrategy = DuplicatesStrategy.FAIL
     dependsOn ':v1_21_1:remapJar', ':v1_21_3:remapJar', ':v1_21_4:remapJar', ':v1_21_5:remapJar', ':v1_21_8:remapJar', ':v1_21_10:remapJar', ':v1_21_11:remapJar', ':v26_1:jar', ':v26_2:jar', ':v26_3:jar'
     from(project(':v1_21_1').tasks.named('remapJar'))
     from(project(':v1_21_3').tasks.named('remapJar'))

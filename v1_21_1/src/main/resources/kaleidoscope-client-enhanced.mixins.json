@@ -16,7 +16,7 @@
     "EffectInventoryScreenAccessor",
     "HotFoodGuiBadgeMixin",
     "CameraMixin",
-    "LavaSwimFogMixin",
+    "FluidVisibilityMixin",
     "EntityEnhancedMixin",
     "LivingEntityEnhancedMixin",
     "PlayerEnhancedMixin",

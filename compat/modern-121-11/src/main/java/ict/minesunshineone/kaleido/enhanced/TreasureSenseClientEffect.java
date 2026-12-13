@@ -5,8 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecartContainer;
 
-/** WorldLiquor Treasure Sense X-ray renderer for MC 1.21.11-26.3 (native Gizmos). */
+/** Treasure Sense X-ray renderer for MC 1.21.11-26.3 (native Gizmos). */
 public final class TreasureSenseClientEffect {
     public static final int GOLD_ARGB = TreasureSenseState.GOLD_ARGB;
     public static final int GOLD_RGB = TreasureSenseState.GOLD_RGB;
@@ -36,6 +37,6 @@ public final class TreasureSenseClientEffect {
     }
 
     public static boolean isTreasureMinecart(Entity entity) {
-        return TreasureSenseState.isTreasureMinecart(entity);
+        return entity instanceof AbstractMinecartContainer && TreasureSenseState.isTreasureMinecart(entity);
     }
 }

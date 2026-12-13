@@ -1,6 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
-import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
 import ict.minesunshineone.kaleido.enhanced.TipsyClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.TrashCanClientEffect;
 import net.minecraft.client.Camera;
@@ -38,11 +38,11 @@ abstract class CameraMixin {
         }
 
         Entity target = this.getEntity();
-        if (ReverseGravityClientPrediction.active(target)) {
-            this.setPosition(ReverseGravityClientPrediction.offsetEye(target, this.getPosition()));
+        if (InvertedGravity.active(target)) {
+            this.setPosition(InvertedGravity.offsetEye(target, this.getPosition()));
         }
 
-        float degrees = TipsyClientPrediction.roll(partialTick) + ReverseGravityClientPrediction.cameraRoll();
+        float degrees = TipsyClientPrediction.roll(partialTick) + InvertedGravity.cameraRoll();
         if (degrees == 0.0f) {
             return;
         }

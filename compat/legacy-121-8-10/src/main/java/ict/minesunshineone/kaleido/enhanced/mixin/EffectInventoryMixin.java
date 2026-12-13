@@ -3,6 +3,7 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 import ict.minesunshineone.kaleido.enhanced.BossEventsAccessor;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectHud;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectState;
+import ict.minesunshineone.kaleido.enhanced.EffectInventoryCache;
 import ict.minesunshineone.kaleido.enhanced.EnhancedConfig;
 import ict.minesunshineone.kaleido.enhanced.wire.EffectStatusLayout;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffectUtil;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,12 +25,10 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
-/** Merges ALL 58 public + private custom effects cleanly into the vanilla 1.21.8 EffectsInInventory panel. */
+/** Merges synced effects cleanly into the vanilla 1.21.8 EffectsInInventory panel. */
 @Mixin(EffectsInInventory.class)
 abstract class EffectInventoryMixin {
     @Shadow @Final private static ResourceLocation EFFECT_BACKGROUND_LARGE_SPRITE;
@@ -40,6 +38,8 @@ abstract class EffectInventoryMixin {
     @Shadow private MobEffectInstance hoveredEffect;
 
     @Unique private List<Component> kaleido$hoveredCustomTooltip;
+
+    @Unique private EffectInventoryCache kaleido$panel;
 
     @Invoker("getEffectName")
     abstract Component kaleido$nativeName(MobEffectInstance effect);
@@ -63,18 +63,22 @@ abstract class EffectInventoryMixin {
         }
 
         this.hoveredEffect = null;
-        var normal = new ArrayList<>(this.minecraft.player.getActiveEffects());
-        Collections.sort(normal);
+        if (this.kaleido$panel == null) {
+            this.kaleido$panel = new EffectInventoryCache(this::kaleido$nativeName);
+        }
+        float tickRate = this.minecraft.level.tickRateManager().tickrate();
+        var normal = this.kaleido$panel.prepare(this.minecraft, extra, tickRate);
         int total = normal.size() + extra.size();
         boolean fullSize = available >= 120;
         int spacing = EffectStatusLayout.inventorySpacing(total);
         int y = geom.kaleido$top();
-        float tickRate = this.minecraft.level.tickRateManager().tickrate();
         Font font = this.screen.getFont();
 
-        for (MobEffectInstance effect : normal) {
-            Component name = kaleido$nativeName(effect);
-            Component clock = MobEffectUtil.formatDuration(effect, 1.0f, tickRate);
+        for (int i = 0; i < normal.size(); i++) {
+            var row = normal.get(i);
+            MobEffectInstance effect = row.effect();
+            Component name = row.text().name();
+            Component clock = row.text().clock();
             if (fullSize) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EFFECT_BACKGROUND_LARGE_SPRITE, x, y, 120, 32);
             } else {
@@ -92,9 +96,11 @@ abstract class EffectInventoryMixin {
             y += spacing;
         }
 
-        for (CustomEffectState.SyncedEffect effect : extra) {
-            Component name = CustomEffectHud.resolveDisplayName(effect, this.minecraft);
-            Component clock = Component.literal(effect.formattedDuration(tickRate));
+        for (int i = 0; i < extra.size(); i++) {
+            CustomEffectState.SyncedEffect effect = extra.get(i);
+            var text = this.kaleido$panel.custom(i);
+            Component name = text.name();
+            Component clock = text.clock();
             if (fullSize) {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EFFECT_BACKGROUND_LARGE_SPRITE, x, y, 120, 32);
             } else {
@@ -106,7 +112,7 @@ abstract class EffectInventoryMixin {
                 graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0xFF7F7F7F);
             } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY <= y + spacing) {
                 this.hoveredEffect = null;
-                this.kaleido$hoveredCustomTooltip = List.of(name, clock);
+                this.kaleido$hoveredCustomTooltip = text.tooltip();
             }
             y += spacing;
         }

@@ -13,19 +13,20 @@ import net.minecraft.world.item.Items;
 import java.lang.ref.WeakReference;
 import java.util.UUID;
 
-public final class MultiJumpClientPrediction {
+public final class AirJumpMotion {
     private static final EnhancedWire.MultiJump JUMPS = new EnhancedWire.MultiJump();
     private static WeakReference<ClientPacketListener> owner = new WeakReference<>(null);
     private static UUID identity;
     private static int amplifier = -1;
 
-    private MultiJumpClientPrediction() { }
+    private AirJumpMotion() { }
 
-    public static void offer(ClientPacketListener listener, byte[] data) {
+    public static void offer(ClientPacketListener listener, EnhancedPayloads packet) {
+        byte[] data = packet.data();
         if (data == null || data.length != 0 || Minecraft.getInstance().getConnection() != listener) {
             return;
         }
-        listener.send(new ServerboundCustomPayloadPacket(new DiscardedPayload(EnhancedPayloads.LIQUOR_MOTION_OFFER.id())));
+        listener.send(new ServerboundCustomPayloadPacket(new DiscardedPayload(packet.type().id())));
     }
 
     public static void receive(ClientPacketListener listener, byte[] data) {

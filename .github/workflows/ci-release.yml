@@ -16,7 +16,7 @@ on:
         required: false
         default: ''
       create_release:
-        description: 'Publish a GitHub Release with all 10 MC version JARs (1.21–26.3)'
+        description: 'Publish 10 JARs (requires existing v<version> tag at the selected commit)'
         required: false
         type: boolean
         default: false
@@ -52,7 +52,8 @@ jobs:
           path: |
             ~/.gradle/caches/fabric-loom
             .gradle/loom-cache
-          key: loom-cache-${{ runner.os }}-${{ hashFiles('**/build.gradle', 'settings.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+            build/mc-audit
+          key: loom-cache-${{ runner.os }}-${{ hashFiles('**/build.gradle', 'settings.gradle', 'gradle/wrapper/gradle-wrapper.properties', '.github/scripts/mc_releases.py') }}
           restore-keys: |
             loom-cache-${{ runner.os }}-
 
@@ -79,7 +80,9 @@ jobs:
             exit 1
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF_TYPE" == tag || "$CREATE_RELEASE" == true ]]; then
+          if [[ ( "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF_TYPE" == tag ) ||
+                ( "$GITHUB_EVENT_NAME" == workflow_dispatch && "$CREATE_RELEASE" == true ) ]]; then
+            bash .github/scripts/check_release_tag.sh "v${VER}"
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_release=false" >> "$GITHUB_OUTPUT"
@@ -92,9 +95,10 @@ jobs:
             -PmodVersion="${{ steps.meta.outputs.version }}" \
             --console=plain --no-daemon --no-configuration-cache
 
-      - name: Verify all 10 JARs & generate release notes
+      - name: Verify all 10 JARs against 17 releases & generate release notes
         run: |
           python3 .github/scripts/verify_client_jars.py \
+            --strict --download --cache-dir build/mc-audit \
             --libs build/libs \
             --version "${{ steps.meta.outputs.version }}" \
             --sha256-out build/libs/SHA256SUMS.txt \
@@ -118,17 +122,18 @@ jobs:
           VER="${{ steps.meta.outputs.version }}"
           TAG="v${VER}"
           TITLE="Kaleidoscope Client Enhanced ${TAG}"
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release edit "${TAG}" --title "${TITLE}" --notes-file build/release-notes.md
-            gh release upload "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt --clobber
-          elif git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
-            gh release create "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt \
-              --title "${TITLE}" \
-              --notes-file build/release-notes.md \
-              --verify-tag
-          else
-            gh release create "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt \
-              --title "${TITLE}" \
-              --notes-file build/release-notes.md \
-              --target "${GITHUB_SHA}"
+          # Create only. Check every page, including prereleases and visible drafts.
+          if ! RELEASE_TAGS=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].tag_name'); then
+            echo "::error::Cannot verify existing releases for ${TAG}; refusing to publish."
+            exit 1
           fi
+          if grep -Fxq -- "${TAG}" <<< "${RELEASE_TAGS}"; then
+            echo "::error::Release ${TAG} already exists. Original notes and assets are unchanged. Use a new version and tag."
+            exit 1
+          fi
+          # Re-check the remote tag immediately before the only write.
+          bash .github/scripts/check_release_tag.sh "${TAG}"
+          gh release create "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt \
+            --title "${TITLE}" \
+            --notes-file build/release-notes.md \
+            --verify-tag

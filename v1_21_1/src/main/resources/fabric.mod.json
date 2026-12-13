@@ -22,9 +22,8 @@
     "minecraft": ">=1.21 <=1.21.1",
     "java": ">=21"
   },
-  "conflicts": {
-    "kaleido_tundra_prediction": "*",
-    "kaleido_private_companion": "*"
+  "breaks": {
+    "kaleido_tundra_prediction": "*"
   },
   "custom": {
     "modmenu": {

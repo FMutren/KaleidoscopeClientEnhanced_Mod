@@ -12,10 +12,11 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.renderer.CoreShaders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.AbstractMinecartContainer;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
-/** WorldLiquor Treasure Sense X-ray renderer for MC 1.21.4 (try/finally GL state restoration). */
+/** Treasure Sense X-ray renderer for MC 1.21.4 (try/finally GL state restoration). */
 public final class TreasureSenseClientEffect {
     public static final int GOLD_ARGB = TreasureSenseState.GOLD_ARGB;
     public static final int GOLD_RGB = TreasureSenseState.GOLD_RGB;
@@ -90,6 +91,6 @@ public final class TreasureSenseClientEffect {
     }
 
     public static boolean isTreasureMinecart(Entity entity) {
-        return TreasureSenseState.isTreasureMinecart(entity);
+        return entity instanceof AbstractMinecartContainer && TreasureSenseState.isTreasureMinecart(entity);
     }
 }

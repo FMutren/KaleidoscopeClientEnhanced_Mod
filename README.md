@@ -18,7 +18,7 @@
 
 ---
 
-面向全系列 Kaleidoscope CraftEngine 服务端插件的**单 JAR 统一 Fabric 客户端增强模组**。即插即用、**无需安装 Fabric API**，直接替代早期拆分的旧版配套模组（已在 `fabric.mod.json` 声明 `conflicts` 防止重复安装）。
+面向全系列 Kaleidoscope CraftEngine 服务端插件的**单 JAR 统一 Fabric 客户端增强模组**。即插即用、**无需安装 Fabric API**，直接替代早期拆分的旧版配套模组（已在 `fabric.mod.json` 使用 `breaks` 阻止与旧预测模组混装，请先移除旧版）。
 
 ## 服务端配套与依赖
 
@@ -52,9 +52,17 @@
 - **酒馆微醺（Tipsy）视觉体验**：还原上游微醺镜头摇晃倾斜（可调倍率）与可开关的暖色微醺暗角（可调强度）。
 - **全系列上游客户端特效整合**：涵盖移动物理预测（冻原/热带行者、岩浆潜泳去雾、多段跳、逆重力、幽灵、船长碰撞、梦境漂浮、航海大师、胀气、草丛潜行）及视觉交互（烫手食物角标、厨师外观、摇酒器/榨油机/交替烤串动画与音效、麻痹准星、寻宝透视、敌意探测、玻璃酒具与画作形状连接）。
 
+## 服务端能力协商
+
+移动、外观、形状、动画及高亮使用 `ict_kaleidoscope:cap/<能力>/v1`，也允许服务端在登录后先发送 `ict_kaleidoscope:capabilities/v1`。每个提供方单独发送 ASCII `能力=通道路径` 表（一行一项，最多 4096 字节），映射仅在当前连接有效。仅接受客户端已实现的能力及同命名空间的路径。常规 HUD 和握手不需要这张表。
+
+- 支持自动协商的服务端无需手工配置；旧服可由服主提供 `config/kaleidoscope_channels.properties`，重新连接后生效。
+- 效果名称和图标优先读取当前资源包；`ict_kaleidoscope:effects/dance_loop` 提供循环音效，缺失时跳过播放，不影响动画。
+- 新增扩展时请同步更新服务端能力表和 `PayloadContract`，不要在客户端按插件名称分支。
+
 ## 客户端配置
 
-配置文件位于游戏目录 **`config/kaleidoscope_client_enhanced.json`**（首次启动自动生成，游戏内按 `F3+T` 重载资源时支持热重载）。
+配置文件位于游戏目录 **`config/kaleidoscope_client_enhanced.json`**（首次启动自动生成，游戏内按 `F3+T` 重载资源时支持热重载）。仅首次缺失时创建文件，读取失败不会改写原文件，热重载失败时保留上一份有效配置。
 
 <details>
 <summary>⚙️ 展开查看默认 JSON 配置与完整字段说明</summary>
@@ -110,7 +118,13 @@
 ./gradlew buildAllClientJars
 ```
 
-> 校验 `:common` 通信契约并一次性构建汇总全部 10 个 MC 版本 JAR 到 `build/libs/`；离线开发如需绕过 `26.x` Loom 联网解析，可传递可选参数 `-PtundraClientClasspathFile=<classpath文件> -PtundraClientMixinJar=<mixin.jar>`。
+构建会验证 `:common` 契约以及 26.3 原生数据包编解码，并同步 10 个 JAR 到 `build/libs/`。离线手动指定编译类路径时，按目标分别使用 `-PtundraClientClasspathFile_v26_1=...`、`_v26_2`、`_v26_3`，并传入 `-PtundraClientMixinJar=...`。无后缀的旧参数只作用于 26.3。CI 统一使用 Loom。
+
+```sh
+python .github/scripts/verify_client_jars.py --strict --download
+```
+
+以上命令按固定哈希获取缺少的 Mojang 客户端和 Fabric Intermediary 映射，再检查全部 17 个正式版的类、成员、Mixin 目标及注入点。缓存齐全后可省略 `--download`。静态验证不替代游戏内实测。发布必须有对应的远端标签且与构建提交一致，不覆盖已有 Release。
 
 ## 版权与开源协议
 

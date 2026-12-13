@@ -1,10 +1,10 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
-import ict.minesunshineone.kaleido.enhanced.CaptainClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.WaterSurfaceMotion;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.HostileDetectionClientEffect;
-import ict.minesunshineone.kaleido.enhanced.LavaSwimClientPrediction;
-import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.LavaSwimming;
+import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
 import ict.minesunshineone.kaleido.enhanced.TreasureSenseClientEffect;
 import ict.minesunshineone.kaleido.enhanced.TundraClientPrediction;
 import net.minecraft.tags.FluidTags;
@@ -35,7 +35,7 @@ abstract class EntityEnhancedMixin {
     @Inject(method = "collide", at = @At("RETURN"), cancellable = true)
     private void kaleido$captainWaterSurface(Vec3 requested, CallbackInfoReturnable<Vec3> cir) {
         Vec3 original = cir.getReturnValue();
-        Vec3 result = CaptainClientPrediction.collide((Entity) (Object) this, original);
+        Vec3 result = WaterSurfaceMotion.collide((Entity) (Object) this, original);
         if (result != original) {
             cir.setReturnValue(result);
         }
@@ -44,14 +44,14 @@ abstract class EntityEnhancedMixin {
     // --- Lava Swim physics & fire suppression ---
     @Inject(method = "isInWater", at = @At("HEAD"), cancellable = true)
     private void kaleido$lavaAsWater(CallbackInfoReturnable<Boolean> cir) {
-        if (LavaSwimClientPrediction.activeLava((Entity) (Object) this) != null) {
+        if (LavaSwimming.activeLava((Entity) (Object) this) != null) {
             cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "isInLava", at = @At("HEAD"), cancellable = true)
     private void kaleido$hideLavaFlag(CallbackInfoReturnable<Boolean> cir) {
-        if (LavaSwimClientPrediction.active((Entity) (Object) this)) {
+        if (LavaSwimming.active((Entity) (Object) this)) {
             cir.setReturnValue(false);
         }
     }
@@ -62,7 +62,7 @@ abstract class EntityEnhancedMixin {
             return;
         }
         Entity actor = (Entity) (Object) this;
-        FluidState lava = LavaSwimClientPrediction.activeLava(actor);
+        FluidState lava = LavaSwimming.activeLava(actor);
         if (lava != null) {
             cir.setReturnValue(tag == FluidTags.LAVA ? 0.0 : (double) lava.getHeight(actor.level(), actor.blockPosition()));
         }
@@ -70,14 +70,14 @@ abstract class EntityEnhancedMixin {
 
     @Inject(method = "displayFireAnimation", at = @At("HEAD"), cancellable = true)
     private void kaleido$hideFireInLava(CallbackInfoReturnable<Boolean> cir) {
-        if (LavaSwimClientPrediction.suppressFire((Entity) (Object) this)) {
+        if (LavaSwimming.suppressFire((Entity) (Object) this)) {
             cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "isOnFire", at = @At("HEAD"), cancellable = true)
     private void kaleido$hideFirstPersonFireInLava(CallbackInfoReturnable<Boolean> cir) {
-        if (LavaSwimClientPrediction.suppressFire((Entity) (Object) this)) {
+        if (LavaSwimming.suppressFire((Entity) (Object) this)) {
             cir.setReturnValue(false);
         }
     }
@@ -85,7 +85,7 @@ abstract class EntityEnhancedMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void kaleido$lavaFallDistance(CallbackInfo ci) {
         Entity actor = (Entity) (Object) this;
-        if (actor.fallDistance != 0 && LavaSwimClientPrediction.activeLava(actor) != null) {
+        if (actor.fallDistance != 0 && LavaSwimming.activeLava(actor) != null) {
             actor.fallDistance = 0;
         }
     }
@@ -130,11 +130,11 @@ abstract class EntityEnhancedMixin {
         }
     }
 
-    // --- WorldLiquor Reverse Gravity ---
+    // --- Reverse Gravity ---
     @Inject(method = "turn(DD)V", at = @At("HEAD"), cancellable = true)
     private void kaleido$invertMouse(double yaw, double pitch, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
-        if (!ReverseGravityClientPrediction.active(self)) {
+        if (!InvertedGravity.active(self)) {
             return;
         }
         float dy = (float) (-yaw * 0.15F);
@@ -149,8 +149,8 @@ abstract class EntityEnhancedMixin {
     @Inject(method = "getEyePosition(F)Lnet/minecraft/world/phys/Vec3;", at = @At("RETURN"), cancellable = true)
     private void kaleido$reversePickEye(float partialTick, CallbackInfoReturnable<Vec3> cir) {
         Entity self = (Entity) (Object) this;
-        if (ReverseGravityClientPrediction.active(self)) {
-            cir.setReturnValue(ReverseGravityClientPrediction.offsetEye(self, cir.getReturnValue()));
+        if (InvertedGravity.active(self)) {
+            cir.setReturnValue(InvertedGravity.offsetEye(self, cir.getReturnValue()));
         }
     }
 }

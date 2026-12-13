@@ -27,18 +27,18 @@ public final class EnhancedConfig {
         }
     }
 
+    /** Only publish a complete, valid replacement. File creation belongs to the initial get(). */
     public static synchronized void reload() {
-        instance = EnhancedConfigData.loadOrCreate(configPath(), LOGGER::warn);
-    }
-
-    /** F3+T: apply edits without rewriting the file or reverting to defaults during a partial write. */
-    public static synchronized void reloadIfLoaded() {
-        if (instance == null) {
-            return;
-        }
         EnhancedConfigData reloaded = EnhancedConfigData.reloadIfPresent(configPath(), LOGGER::warn);
         if (reloaded != null) {
             instance = reloaded;
+        }
+    }
+
+    /** F3+T should not trigger lazy initialization. */
+    public static synchronized void reloadIfLoaded() {
+        if (instance != null) {
+            reload();
         }
     }
 

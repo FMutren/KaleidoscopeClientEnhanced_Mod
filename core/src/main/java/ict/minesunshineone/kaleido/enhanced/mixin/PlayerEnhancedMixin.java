@@ -1,7 +1,7 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
-import ict.minesunshineone.kaleido.enhanced.LavaSwimClientPrediction;
+import ict.minesunshineone.kaleido.enhanced.LavaSwimming;
 import ict.minesunshineone.kaleido.enhanced.McCompat;
 import ict.minesunshineone.kaleido.enhanced.OilPressClient;
 import ict.minesunshineone.kaleido.enhanced.wire.OilPressMotion;
@@ -28,7 +28,7 @@ abstract class PlayerEnhancedMixin implements OilPressClient.Actor {
     @Inject(method = "isSwimming", at = @At("HEAD"), cancellable = true)
     private void kaleido$lavaSwimming(CallbackInfoReturnable<Boolean> cir) {
         Player actor = (Player) (Object) this;
-        if (LavaSwimClientPrediction.activeLava(actor) != null) {
+        if (LavaSwimming.activeLava(actor) != null) {
             cir.setReturnValue(actor.getDeltaMovement().lengthSqr() > 0.001);
         }
     }

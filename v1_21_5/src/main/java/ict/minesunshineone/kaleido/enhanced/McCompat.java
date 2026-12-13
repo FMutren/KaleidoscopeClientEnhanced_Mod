@@ -43,7 +43,7 @@ public final class McCompat {
     public static boolean hasOpenScreen(Minecraft mc) { return mc.screen != null; }
     public static boolean currentScreenShowsEffects(Minecraft mc) { return mc.screen != null && mc.screen.showsActiveEffects(); }
     public static boolean isJumping(LocalPlayer player) { return player.input != null && player.input.keyPresses.jump(); }
-    public static boolean isJumpingLiving(Player player) { return false; }
+    public static boolean isJumpingLiving(Player player) { return player instanceof LocalPlayer local && isJumping(local); }
     public static int selectedSlot(Player player) { return player.getInventory().getSelectedSlot(); }
     public static boolean isPlayerType(Entity entity) { return entity.getType() == EntityType.PLAYER; }
     public static boolean isItemDisplayType(Entity entity) { return entity.getType() == EntityType.ITEM_DISPLAY; }

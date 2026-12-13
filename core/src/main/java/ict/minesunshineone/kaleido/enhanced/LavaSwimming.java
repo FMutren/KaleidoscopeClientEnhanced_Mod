@@ -4,8 +4,8 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.material.FluidState;
 
-public final class LavaSwimClientPrediction {
-    private LavaSwimClientPrediction() { }
+public final class LavaSwimming {
+    private LavaSwimming() { }
 
     public static boolean active(Entity entity) {
         return UnifiedTrackedEffect.LAVA_SWIM.active(entity);
