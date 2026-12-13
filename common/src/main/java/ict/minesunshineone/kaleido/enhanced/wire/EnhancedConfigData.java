@@ -23,8 +23,11 @@ public final class EnhancedConfigData {
     );
 
     public boolean vanillaTopRightEffectHud = true;
+    public boolean inventoryEffectPanelEnabled = true;
     public boolean blockHudEnabled = true;
     public boolean blockHudBottomCounter = true;
+    public int blockHudOffsetX = 0;
+    public int blockHudOffsetY = 0;
     public float tipsyRollMultiplier = 1.0f;
     public boolean tipsyVignetteEnabled = true;
     public float tipsyVignetteStrength = 1.0f;
@@ -45,14 +48,19 @@ public final class EnhancedConfigData {
         } else if (this.tipsyVignetteStrength > 2.0f) {
             this.tipsyVignetteStrength = 2.0f;
         }
+        this.blockHudOffsetX = Math.clamp(this.blockHudOffsetX, -400, 400);
+        this.blockHudOffsetY = Math.clamp(this.blockHudOffsetY, -300, 300);
     }
 
     public String toJson() {
-        StringBuilder sb = new StringBuilder(384);
+        StringBuilder sb = new StringBuilder(512);
         sb.append("{\n");
         sb.append("  \"vanillaTopRightEffectHud\": ").append(this.vanillaTopRightEffectHud).append(",\n");
+        sb.append("  \"inventoryEffectPanelEnabled\": ").append(this.inventoryEffectPanelEnabled).append(",\n");
         sb.append("  \"blockHudEnabled\": ").append(this.blockHudEnabled).append(",\n");
         sb.append("  \"blockHudBottomCounter\": ").append(this.blockHudBottomCounter).append(",\n");
+        sb.append("  \"blockHudOffsetX\": ").append(this.blockHudOffsetX).append(",\n");
+        sb.append("  \"blockHudOffsetY\": ").append(this.blockHudOffsetY).append(",\n");
         sb.append("  \"tipsyRollMultiplier\": ").append(formatFloat(this.tipsyRollMultiplier)).append(",\n");
         sb.append("  \"tipsyVignetteEnabled\": ").append(this.tipsyVignetteEnabled).append(",\n");
         sb.append("  \"tipsyVignetteStrength\": ").append(formatFloat(this.tipsyVignetteStrength)).append(",\n");
@@ -82,8 +90,11 @@ public final class EnhancedConfigData {
         }
         EnhancedConfigData config = new EnhancedConfigData();
         config.vanillaTopRightEffectHud = parseBool(values, "vanillaTopRightEffectHud", config.vanillaTopRightEffectHud);
+        config.inventoryEffectPanelEnabled = parseBool(values, "inventoryEffectPanelEnabled", config.inventoryEffectPanelEnabled);
         config.blockHudEnabled = parseBool(values, "blockHudEnabled", config.blockHudEnabled);
         config.blockHudBottomCounter = parseBool(values, "blockHudBottomCounter", config.blockHudBottomCounter);
+        config.blockHudOffsetX = parseInt(values, "blockHudOffsetX", config.blockHudOffsetX);
+        config.blockHudOffsetY = parseInt(values, "blockHudOffsetY", config.blockHudOffsetY);
         config.tipsyRollMultiplier = parseFloat(values, "tipsyRollMultiplier", config.tipsyRollMultiplier);
         config.tipsyVignetteEnabled = parseBool(values, "tipsyVignetteEnabled", config.tipsyVignetteEnabled);
         config.tipsyVignetteStrength = parseFloat(values, "tipsyVignetteStrength", config.tipsyVignetteStrength);
@@ -147,6 +158,18 @@ public final class EnhancedConfigData {
             return false;
         }
         return fallback;
+    }
+
+    private static int parseInt(Map<String, String> values, String key, int fallback) {
+        String raw = values.get(key);
+        if (raw == null || "true".equals(raw) || "false".equals(raw)) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(raw);
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
     }
 
     private static float parseFloat(Map<String, String> values, String key, float fallback) {

@@ -12,6 +12,130 @@ allprojects {
     version = resolvedVersion
 }
 
+ext.applySharedSources = { Project sub, List<String> compatLayers ->
+    sub.sourceSets.named('main') {
+        java {
+            srcDir rootProject.file('core/src/main/java')
+            compatLayers.each { String layer ->
+                srcDir rootProject.file("compat/${layer}/src/main/java")
+            }
+        }
+    }
+}
+
+ext.configureCommonPackaging = { Project sub, String mcVersion ->
+    sub.base {
+        archivesName = 'KaleidoscopeClientEnhanced'
+    }
+    sub.version = "${rootProject.version}+mc${mcVersion}"
+
+    def modMetadata = [version: rootProject.version]
+    sub.tasks.named('processResources', ProcessResources) {
+        inputs.properties(modMetadata)
+        filesMatching('fabric.mod.json') {
+            expand(modMetadata)
+        }
+    }
+
+    sub.tasks.named('jar', Jar) {
+        dependsOn rootProject.project(':common').tasks.named('classes')
+        archiveBaseName.set('KaleidoscopeClientEnhanced')
+        archiveVersion.set("${rootProject.version}+mc${mcVersion}")
+        duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+        from(rootProject.project(':common').sourceSets.main.output)
+        preserveFileTimestamps = false
+        reproducibleFileOrder = true
+    }
+}
+
+ext.configureRemapTarget = { Project sub, Map cfg ->
+    String mcVersion = cfg.mcVersion
+    String loaderVersion = cfg.loaderVersion
+    List<String> compatLayers = cfg.compatLayers
+
+    sub.java {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    sub.tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release.set(21)
+    }
+
+    ext.applySharedSources(sub, compatLayers)
+    ext.configureCommonPackaging(sub, mcVersion)
+
+    sub.dependencies {
+        minecraft "com.mojang:minecraft:${mcVersion}"
+        mappings sub.loom.officialMojangMappings()
+        modImplementation "net.fabricmc:fabric-loader:${loaderVersion}"
+        implementation rootProject.project(':common')
+    }
+
+    sub.loom {
+        mixin {
+            useLegacyMixinAp = true
+            defaultRefmapName = 'kaleidoscope-client-enhanced.refmap.json'
+        }
+    }
+
+    sub.tasks.named('remapJar') {
+        archiveBaseName.set('KaleidoscopeClientEnhanced')
+        archiveVersion.set("${rootProject.version}+mc${mcVersion}")
+    }
+}
+
+ext.configureUnobfTarget = { Project sub, Map cfg ->
+    String mcVersion = cfg.mcVersion
+    String loaderVersion = cfg.loaderVersion
+    List<String> compatLayers = cfg.compatLayers
+
+    def clientClasspathFile = sub.providers.gradleProperty('tundraClientClasspathFile').orNull
+    def useLocalClasspath = clientClasspathFile != null && !clientClasspathFile.trim().isEmpty()
+
+    if (useLocalClasspath) {
+        sub.apply plugin: 'java'
+    } else {
+        sub.apply plugin: 'net.fabricmc.fabric-loom'
+    }
+
+    sub.java {
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(25)
+        }
+    }
+
+    ext.applySharedSources(sub, compatLayers)
+    ext.configureCommonPackaging(sub, mcVersion)
+
+    sub.dependencies {
+        implementation rootProject.project(':common')
+        if (useLocalClasspath) {
+            def mixinJar = sub.providers.gradleProperty('tundraClientMixinJar').get()
+            compileOnly sub.files(sub.file(clientClasspathFile).getText('UTF-8').trim().split(java.util.regex.Pattern.quote(File.pathSeparator)))
+            compileOnly sub.files(mixinJar)
+        } else {
+            minecraft "com.mojang:minecraft:${mcVersion}"
+            implementation "net.fabricmc:fabric-loader:${loaderVersion}"
+        }
+    }
+
+    sub.tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+        options.release.set(25)
+        options.compilerArgs.add('-proc:none')
+    }
+
+    sub.tasks.register('enhancedClientJar') {
+        group = 'build'
+        description = "Builds the standalone MC ${mcVersion} Fabric client JAR (bundling :common classes and shared assets)."
+        dependsOn sub.tasks.named('jar')
+    }
+}
+
 tasks.named('check') {
     dependsOn ':common:check'
 }

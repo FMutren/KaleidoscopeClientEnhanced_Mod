@@ -3,6 +3,8 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 import com.mojang.blaze3d.systems.RenderSystem;
 import ict.minesunshineone.kaleido.enhanced.BossEventsAccessor;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectHud;
+import ict.minesunshineone.kaleido.enhanced.CustomEffectState;
+import ict.minesunshineone.kaleido.enhanced.EnhancedConfig;
 import ict.minesunshineone.kaleido.enhanced.wire.EffectStatusLayout;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -45,7 +47,7 @@ abstract class EffectInventoryMixin<T extends AbstractContainerMenu> extends Abs
     @Inject(method = "renderEffects", at = @At("HEAD"), cancellable = true)
     private void kaleido$mergeEffects(GuiGraphics graphics, int mouseX, int mouseY, CallbackInfo ci) {
         Minecraft mc = this.minecraft;
-        if (mc == null || mc.player == null || mc.level == null) {
+        if (!EnhancedConfig.get().inventoryEffectPanelEnabled || mc == null || mc.player == null || mc.level == null) {
             return;
         }
         EffectInventoryScreenAccessor geom = (EffectInventoryScreenAccessor) this;
@@ -72,45 +74,49 @@ abstract class EffectInventoryMixin<T extends AbstractContainerMenu> extends Abs
 
         List<Component> hoveredTooltip = null;
 
-        for (MobEffectInstance effect : normal) {
-            Component name = kaleido$nativeName(effect);
-            Component clock = MobEffectUtil.formatDuration(effect, 1.0f, tickRate);
-            RenderSystem.enableBlend();
-            graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-            if (fullSize) {
-                graphics.blitSprite(KALEIDO_BG_LARGE, x, y, 120, 32);
-            } else {
-                graphics.blitSprite(KALEIDO_BG_SMALL, x, y, 32, 32);
+        RenderSystem.enableBlend();
+        try {
+            for (MobEffectInstance effect : normal) {
+                Component name = kaleido$nativeName(effect);
+                Component clock = MobEffectUtil.formatDuration(effect, 1.0f, tickRate);
+                graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+                if (fullSize) {
+                    graphics.blitSprite(KALEIDO_BG_LARGE, x, y, 120, 32);
+                } else {
+                    graphics.blitSprite(KALEIDO_BG_SMALL, x, y, 32, 32);
+                }
+                TextureAtlasSprite sprite = sprites.get(effect.getEffect());
+                graphics.blit(x + (fullSize ? 6 : 7), y + 7, 0, 18, 18, sprite);
+                if (fullSize) {
+                    graphics.drawString(font, name, x + 10 + 18, y + 6, 0xFFFFFF);
+                    graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0x7F7F7F);
+                } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY < y + spacing) {
+                    hoveredTooltip = List.of(name, clock);
+                }
+                y += spacing;
             }
-            TextureAtlasSprite sprite = sprites.get(effect.getEffect());
-            graphics.blit(x + (fullSize ? 6 : 7), y + 7, 0, 18, 18, sprite);
-            if (fullSize) {
-                graphics.drawString(font, name, x + 10 + 18, y + 6, 0xFFFFFF);
-                graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0x7F7F7F);
-            } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY < y + spacing) {
-                hoveredTooltip = List.of(name, clock);
-            }
-            y += spacing;
-        }
 
-        for (CustomEffectHud.SyncedEffect effect : extra) {
-            Component name = CustomEffectHud.resolveDisplayName(effect, mc);
-            Component clock = Component.literal(effect.formattedDuration(tickRate));
-            RenderSystem.enableBlend();
+            for (CustomEffectState.SyncedEffect effect : extra) {
+                Component name = CustomEffectHud.resolveDisplayName(effect, mc);
+                Component clock = Component.literal(effect.formattedDuration(tickRate));
+                graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
+                if (fullSize) {
+                    graphics.blitSprite(KALEIDO_BG_LARGE, x, y, 120, 32);
+                } else {
+                    graphics.blitSprite(KALEIDO_BG_SMALL, x, y, 32, 32);
+                }
+                CustomEffectHud.drawEffectIcon(graphics, mc, font, effect, x + (fullSize ? 6 : 7), y + 7, 1.0f);
+                if (fullSize) {
+                    graphics.drawString(font, name, x + 10 + 18, y + 6, 0xFFFFFF);
+                    graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0x7F7F7F);
+                } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY < y + spacing) {
+                    hoveredTooltip = List.of(name, clock);
+                }
+                y += spacing;
+            }
+        } finally {
             graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
-            if (fullSize) {
-                graphics.blitSprite(KALEIDO_BG_LARGE, x, y, 120, 32);
-            } else {
-                graphics.blitSprite(KALEIDO_BG_SMALL, x, y, 32, 32);
-            }
-            CustomEffectHud.drawEffectIcon(graphics, mc, font, effect, x + (fullSize ? 6 : 7), y + 7, 1.0f);
-            if (fullSize) {
-                graphics.drawString(font, name, x + 10 + 18, y + 6, 0xFFFFFF);
-                graphics.drawString(font, clock, x + 10 + 18, y + 6 + 10, 0x7F7F7F);
-            } else if (mouseX >= x && mouseX <= x + 33 && mouseY >= y && mouseY < y + spacing) {
-                hoveredTooltip = List.of(name, clock);
-            }
-            y += spacing;
+            RenderSystem.disableBlend();
         }
 
         if (hoveredTooltip != null) {

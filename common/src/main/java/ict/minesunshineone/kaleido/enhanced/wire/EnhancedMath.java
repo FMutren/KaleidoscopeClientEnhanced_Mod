@@ -105,4 +105,13 @@ public final class EnhancedMath {
         int alpha = Math.clamp(Math.round(((argb >>> 24) & 0xFF) * factor), 0, 255);
         return (alpha << 24) | (argb & 0x00FFFFFF);
     }
+
+    public static int argb(int a, int r, int g, int b) {
+        return ((a & 0xFF) << 24) | ((r & 0xFF) << 16) | ((g & 0xFF) << 8) | (b & 0xFF);
+    }
+
+    public static int argbWhite(float alpha) {
+        int a = Math.clamp(Math.round(alpha * 255.0f), 0, 255);
+        return (a << 24) | 0x00FFFFFF;
+    }
 }

@@ -4,6 +4,7 @@
   "package": "ict.minesunshineone.kaleido.enhanced.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "CustomDataAccessor",
     "PayloadCodecMixin",
     "ClientPacketListenerMixin",
     "ClientTickMixin",

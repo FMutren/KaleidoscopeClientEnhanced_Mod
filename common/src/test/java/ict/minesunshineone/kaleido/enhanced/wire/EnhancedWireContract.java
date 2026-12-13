@@ -147,6 +147,24 @@ public final class EnhancedWireContract {
         EnhancedMath.VelocityXZ boatBrake = EnhancedMath.boatingMasterVelocity(0.4, 0.0, false, 0);
         check(boatBrake.changed() && Math.abs(boatBrake.x() - 0.34) < 1e-5, "Boating brake");
 
+        check(EnhancedMath.argb(0x80, 0xFF, 0xB8, 0x5C) == 0x80FFB85C, "ARGB pack");
+        check(EnhancedMath.argbWhite(1.0f) == 0xFFFFFFFF && EnhancedMath.argbWhite(0.0f) == 0x00FFFFFF, "ARGB white");
+
+        EnhancedWire.SelfEffect self = new EnhancedWire.SelfEffect();
+        Object conn = new Object();
+        Object actor = new Object();
+        UUID uid = UUID.fromString("12345678-9abc-def0-1234-56789abcdef0");
+        self.accept(conn, conn, actor, 7, uid, new EnhancedWire.Tracked(7, uid, true).encode());
+        check(self.enabled(conn, actor), "SelfEffect enabled");
+        self.clear();
+        check(!self.enabled(conn, actor), "SelfEffect cleared");
+
+        EnhancedWire.Session session = new EnhancedWire.Session();
+        session.accept(conn, conn, true, List.of(1), List.of(1), 1);
+        check(session.enabled(conn) && session.syntheticSnow(conn), "Session enabled");
+        session.clear();
+        check(!session.enabled(conn) && !session.syntheticSnow(conn), "Session cleared");
+
         EnhancedWire.MultiJump mj = new EnhancedWire.MultiJump();
         check(!mj.step(0, true, false, false, false, false), "Ground refill");
         check(mj.step(0, false, false, true, true, true), "First air jump");
@@ -156,19 +174,25 @@ public final class EnhancedWireContract {
 
     private static void testConfigJson() {
         EnhancedConfigData src = new EnhancedConfigData();
+        src.inventoryEffectPanelEnabled = false;
         src.blockHudEnabled = false;
+        src.blockHudOffsetX = -48;
+        src.blockHudOffsetY = 24;
         src.tipsyRollMultiplier = 2.5f;
         src.tipsyVignetteStrength = 1.5f;
         src.ohhYeYeMusicEnabled = false;
         EnhancedConfigData parsed = EnhancedConfigData.fromJson(src.toJson());
-        check(!parsed.blockHudEnabled && parsed.vanillaTopRightEffectHud, "Config bool round-trip");
+        check(!parsed.blockHudEnabled && !parsed.inventoryEffectPanelEnabled && parsed.vanillaTopRightEffectHud, "Config bool round-trip");
+        check(parsed.blockHudOffsetX == -48 && parsed.blockHudOffsetY == 24, "Config blockHud offsets round-trip");
         check(Math.abs(parsed.tipsyRollMultiplier - 2.5f) < 1e-6f, "Config roll round-trip");
         check(Math.abs(parsed.tipsyVignetteStrength - 1.5f) < 1e-6f, "Config vignette round-trip");
         check(!parsed.ohhYeYeMusicEnabled && parsed.treasureSenseXrayEnabled, "Config feature flags");
 
-        EnhancedConfigData clamped = EnhancedConfigData.fromJson("{\"tipsyRollMultiplier\": 99.0, \"tipsyVignetteStrength\": -5.0}");
+        EnhancedConfigData clamped = EnhancedConfigData.fromJson(
+                "{\"tipsyRollMultiplier\": 99.0, \"tipsyVignetteStrength\": -5.0, \"blockHudOffsetX\": 9999, \"blockHudOffsetY\": -9999}");
         check(Math.abs(clamped.tipsyRollMultiplier - 3.0f) < 1e-6f, "Roll clamp upper");
         check(Math.abs(clamped.tipsyVignetteStrength - 1.0f) < 1e-6f, "Vignette clamp negative->default");
+        check(clamped.blockHudOffsetX == 400 && clamped.blockHudOffsetY == -300, "BlockHud offset clamps");
     }
 
     private static void testEffectCatalogAndLayout() {

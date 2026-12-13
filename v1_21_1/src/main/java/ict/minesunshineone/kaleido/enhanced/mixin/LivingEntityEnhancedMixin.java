@@ -1,5 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.ReverseGravityClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockMarker;
@@ -22,7 +23,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -43,13 +43,11 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
         }
     }
 
-    @Redirect(method = "travel", at = @At(value = "INVOKE", ordinal = 0,
+    @ModifyExpressionValue(method = "travel", at = @At(value = "INVOKE", ordinal = 0,
             target = "Lnet/minecraft/world/entity/LivingEntity;isInWater()Z"))
-    private boolean kaleido$dreamAirAsWaterTravel(LivingEntity self) {
-        if (self.isInWater()) {
-            return true;
-        }
-        return self instanceof Player actor && DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition()));
+    private boolean kaleido$dreamAirAsWaterTravel(boolean original) {
+        return original || ((Object) this instanceof Player actor
+                && DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition())));
     }
 
     @Inject(method = "tick", at = @At("HEAD"))

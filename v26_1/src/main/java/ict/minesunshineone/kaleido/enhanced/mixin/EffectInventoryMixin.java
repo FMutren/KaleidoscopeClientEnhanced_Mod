@@ -2,6 +2,8 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 
 import ict.minesunshineone.kaleido.enhanced.BossEventsAccessor;
 import ict.minesunshineone.kaleido.enhanced.CustomEffectHud;
+import ict.minesunshineone.kaleido.enhanced.CustomEffectState;
+import ict.minesunshineone.kaleido.enhanced.EnhancedConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -35,7 +37,7 @@ abstract class EffectInventoryMixin {
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
     private void kaleido$mergeEffects(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
-        if (this.minecraft.player == null || this.minecraft.level == null) {
+        if (!EnhancedConfig.get().inventoryEffectPanelEnabled || this.minecraft.player == null || this.minecraft.level == null) {
             return;
         }
         EffectInventoryScreenAccessor geom = (EffectInventoryScreenAccessor) this.screen;
@@ -66,7 +68,7 @@ abstract class EffectInventoryMixin {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, Gui.getMobEffectSprite(effect.getEffect()), x + 7, y + 7, 18, 18);
             y += spacing;
         }
-        for (CustomEffectHud.SyncedEffect effect : extra) {
+        for (CustomEffectState.SyncedEffect effect : extra) {
             Component name = CustomEffectHud.resolveDisplayName(effect, this.minecraft);
             Component clock = Component.literal(effect.formattedDuration(tickRate));
             int box = kaleido$background(graphics, font, name, clock, x, y, false, width);

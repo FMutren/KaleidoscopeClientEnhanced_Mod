@@ -1,8 +1,32 @@
-# Kaleidoscope Client Enhanced (`kaleidoscope_client_enhanced`)
+<div align="center">
 
-面向全系列 7 个 Kaleidoscope CraftEngine 附属插件（厨房、烧烤、酒馆、世界名酒、中华美食、下界、末地）的**统一多版本 Fabric 客户端增强模组**。单 JAR 即插即用，**无需安装 Fabric API**，直接替代原有的 `KaleidoscopeTundraPrediction` 与 `KaleidoscopePrivateCompanion`（已在 `fabric.mod.json` 声明 `conflicts` 防止重复安装）。
+<img src="docs/assets/banner.jpg" width="840" alt="Kaleidoscope Client Enhanced" />
+
+# ✨ Kaleidoscope Client Enhanced
+
+**面向森罗物语 CraftEngine 系列服务端插件的统一多版本 Fabric 客户端增强模组（`kaleidoscope_client_enhanced`）**
+
+[![CI & Release](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/actions/workflows/ci-release.yml/badge.svg)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/actions/workflows/ci-release.yml)
+[![Release](https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod?style=flat-square&label=Release)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases)
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21--26.3-4CAF50?style=flat-square)
+![Fabric](https://img.shields.io/badge/Fabric-No%20Fabric%20API-DBD0B4?style=flat-square)
+[![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
+
+[📦 下载发布版](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases) · [🍳 核心服务端插件](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin) · [📜 MIT License](LICENSE)
+
+</div>
 
 ---
+
+面向全系列 Kaleidoscope CraftEngine 服务端插件的**单 JAR 统一 Fabric 客户端增强模组**。即插即用、**无需安装 Fabric API**，直接替代早期拆分的旧版配套模组（已在 `fabric.mod.json` 声明 `conflicts` 防止重复安装）。
+
+## 服务端配套与依赖
+
+| 依赖项 | 运行侧 | 版本要求 | 说明 |
+| --- | --- | --- | --- |
+| [Fabric Loader](https://fabricmc.net/) | 客户端（**必需**） | 见下方版本表 | **无需安装 Fabric API**，纯 Mixin + 轻量协议实现 |
+| [KaleidoscopeCookery_Plugin](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin) | 服务端（**必需**） | 同系列最新版本 | 森罗物语厨房核心插件，提供客户端通信与同步协议 |
+| 森罗物语系列附属插件 | 服务端（按需） | [烟火](https://github.com/KaleidoscopePluginStudio/KaleidoscopeGrilling_Plugin) / [酒馆](https://github.com/KaleidoscopePluginStudio/KaleidoscopeTavern_Plugin) / [下界](https://github.com/KaleidoscopePluginStudio/KaleidoscopeNether_Plugin) / [末地](https://github.com/KaleidoscopePluginStudio/KaleidoscopeEnd_Plugin) 等全系列插件 | 按服务端已安装模块自动启用对应 HUD 与客户端特效 |
 
 ## 支持版本与产物
 
@@ -21,32 +45,28 @@
 | `26.2` | `~26.2` | `KaleidoscopeClientEnhanced-<version>+mc26.2.jar` | Java 25（去混淆原生映射） | `>=0.19.0` |
 | `26.3` | `26.3` | `KaleidoscopeClientEnhanced-<version>+mc26.3.jar` | Java 25（去混淆原生映射） | `>=0.19.3` |
 
----
-
 ## 核心功能一览
 
-- **原版风格状态效果 HUD 与物品栏面板**（`ict_kaleidoscope:effect_sync/v1`）
-  - 右上角 24×24 原版风格 MobEffect 图标 HUD（区分正面/中性/负面边框与剩余时间闪烁）。
-  - 物品栏内统一展示全部 **58 种**公开与私有附属状态效果，支持完整中英文本地化名称与旧版键回退。
-- **截图风格注视方块 HUD 卡片**（`ict_kaleidoscope:block_hud/v1`）
-  - 注视厨具、酿造桶、酒柜、烧烤架等交互方块时渲染精美信息卡片，支持物品/精灵图标、自定义模型、附魔光效、紧凑网格、进度条、状态行与底部计数提示。
-- **酒馆微醺（Tipsy）视觉体验**
-  - 还原上游微醺镜头摇晃倾斜（可调倍率）与可开关的暖色微醺暗角（可调强度）。
-- **全系列公开 & 私有上游客户端特效整合**
-  - 移动与物理预测：冻原行者（含合成雪层）、热带行者、岩浆潜泳视野去雾、多段跳、逆重力、幽灵、船长碰撞、梦境漂浮、航海大师、胀气、草丛潜行渲染。
-  - 视觉、动画与交互：烫手食物物品栏角标、厨师村民/僵尸外观、调酒摇酒器/榨油机/交替烤串第一与第三人称动画、烤串同步音效、麻痹准星晃动、垃圾桶座位界面遮罩、哦耶耶音乐、寻宝透视描边、敌意探测、玻璃酒具与画作碰撞箱形状连接。
-
----
+- **原版风格状态效果 HUD 与物品栏面板**（`ict_kaleidoscope:effect_sync/v1`）：右上角 24×24 原版风格 MobEffect 图标 HUD（正/中/负面边框与剩余时间闪烁），并在物品栏内统一展示全系列 **58 种**状态效果（含完整中英文本地化名称与旧键回退）。
+- **截图风格注视方块 HUD 卡片**（`ict_kaleidoscope:block_hud/v1`）：注视厨具、酿造桶、酒柜、烧烤架等交互方块时渲染精美信息卡片，支持物品/精灵图标、自定义模型、附魔光效、紧凑网格、进度条与底部计数栏。
+- **酒馆微醺（Tipsy）视觉体验**：还原上游微醺镜头摇晃倾斜（可调倍率）与可开关的暖色微醺暗角（可调强度）。
+- **全系列上游客户端特效整合**：涵盖移动物理预测（冻原/热带行者、岩浆潜泳去雾、多段跳、逆重力、幽灵、船长碰撞、梦境漂浮、航海大师、胀气、草丛潜行）及视觉交互（烫手食物角标、厨师外观、摇酒器/榨油机/交替烤串动画与音效、麻痹准星、寻宝透视、敌意探测、玻璃酒具与画作形状连接）。
 
 ## 客户端配置
 
-配置文件位于游戏目录下的 **`config/kaleidoscope_client_enhanced.json`**（首次启动自动生成，游戏内按 `F3+T` 重载资源时支持热重载）：
+配置文件位于游戏目录 **`config/kaleidoscope_client_enhanced.json`**（首次启动自动生成，游戏内按 `F3+T` 重载资源时支持热重载）。
+
+<details>
+<summary>⚙️ 展开查看默认 JSON 配置与完整字段说明</summary>
 
 ```json
 {
   "vanillaTopRightEffectHud": true,
+  "inventoryEffectPanelEnabled": true,
   "blockHudEnabled": true,
   "blockHudBottomCounter": true,
+  "blockHudOffsetX": 0,
+  "blockHudOffsetY": 0,
   "tipsyRollMultiplier": 1.0,
   "tipsyVignetteEnabled": true,
   "tipsyVignetteStrength": 1.0,
@@ -59,8 +79,11 @@
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `vanillaTopRightEffectHud` | `true` | 是否启用右上角原版风格 24×24 状态效果 HUD |
+| `inventoryEffectPanelEnabled` | `true` | 是否在物品栏状态效果面板中合并展示自定义效果（方便与第三方状态栏模组兼容） |
 | `blockHudEnabled` | `true` | 是否启用注视方块 HUD 信息卡片 |
 | `blockHudBottomCounter` | `true` | 是否显示方块 HUD 底部计数栏 |
+| `blockHudOffsetX` | `0` | 方块 HUD 水平像素偏移（范围 `-400`–`400`，方便与 Jade / WTHIT / AppleSkin 避让） |
+| `blockHudOffsetY` | `0` | 方块 HUD 垂直像素偏移（范围 `-300`–`300`） |
 | `tipsyRollMultiplier` | `1.0` | 微醺镜头摇晃倍率（范围 `0.0`–`3.0`，`0` 关闭） |
 | `tipsyVignetteEnabled` | `true` | 是否启用微醺暖色暗角 |
 | `tipsyVignetteStrength` | `1.0` | 微醺暖色暗角强度（范围 `0.0`–`2.0`） |
@@ -68,28 +91,29 @@
 | `ohhYeYeMusicEnabled` | `true` | 是否启用哦耶耶客户端音乐效果 |
 | `treasureSenseXrayEnabled` | `true` | 是否启用寻宝感应方块/实体透视高亮 |
 
----
+</details>
+
+## 分层源码架构
+
+项目采用 **`common` + `core` + `compat` + 极薄版本目录** 的四层架构，消除跨版本重复代码、提升维护效率与生态兼容性：
+
+- `common/`：纯 Java 21 通信协议编解码、数学公式、配置持久化、效果字典与离线契约单测（零 MC/Fabric 依赖）。
+- `core/`：全部 10 个 MC 版本共享的核心状态机、零拷贝 NBT 缓存、布局缓存、物理预测与通用 Mixin。
+- `compat/`：按 Mojang API 世代划分的共享适配层（`id-resloc`/`id-ident`、`gui-121`/`gui-26`、`cpl-gui`/`cpl-hud`、各 RenderState 与现代 Mixin 分层），全量使用 MixinExtras（零 `@Redirect`）。
+- `v1_21_1/`–`v26_3/`：仅保留对应 MC 版本的 `McCompat`/`GuiCompat` 薄垫片、少量版本特有 Mixin 与 `fabric.mod.json` / `mixins.json`。
 
 ## 一键构建
 
-需要 **JDK 25**（`1.21.x` 子模块通过 `--release 21` 编译并输出 Java 21 字节码，`26.1` / `26.2` / `26.3` 子模块编译为 Java 25）：
+需要 **JDK 25**（`1.21.x` 子模块通过 `--release 21` 编译输出 Java 21 字节码，`26.1`–`26.3` 子模块编译为 Java 25；Windows 使用 `gradlew.bat`）：
 
-```bash
-# 校验 :common 通信契约，并一次性构建与汇总全部 10 个 MC 版本 JAR 到 build/libs/
+```sh
 ./gradlew buildAllClientJars
 ```
 
-Windows PowerShell 示例：
+> 校验 `:common` 通信契约并一次性构建汇总全部 10 个 MC 版本 JAR 到 `build/libs/`；离线开发如需绕过 `26.x` Loom 联网解析，可传递可选参数 `-PtundraClientClasspathFile=<classpath文件> -PtundraClientMixinJar=<mixin.jar>`。
 
-```powershell
-$env:JAVA_HOME = '<path-to-jdk25>'
-.\gradlew.bat buildAllClientJars --console=plain
-```
+## 版权与开源协议
 
-> 本地离线开发如需绕过 Loom 对 `26.x` 的联网解析，可额外传递可选参数 `-PtundraClientClasspathFile=<classpath文件> -PtundraClientMixinJar=<mixin.jar>`；默认（含 CI）完全自包含，无需任何额外参数。
-
----
-
-## 开源协议 / License
-
-本项目采用 [MIT License](LICENSE) 开源发布。
+- **开发与维护**：[KaleidoscopePluginStudio](https://github.com/KaleidoscopePluginStudio)（`MineSunshineOne`）
+- **核心服务端仓库**：[KaleidoscopeCookery_Plugin](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin)
+- **开源协议**：本项目以 [MIT License](LICENSE) 开源发布。

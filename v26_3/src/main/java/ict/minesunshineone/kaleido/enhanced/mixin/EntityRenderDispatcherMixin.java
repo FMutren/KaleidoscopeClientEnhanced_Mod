@@ -51,8 +51,8 @@ abstract class EntityRenderDispatcherMixin {
     private void kaleido$pushOhhYeYePose(EntityRenderState state, CameraRenderState camera,
                                          double x, double y, double z, PoseStack pose,
                                          SubmitNodeCollector collector, CallbackInfo ci) {
-        pose.pushPose();
         if (state instanceof OhhYeYeRenderState oyy && oyy.kaleido$ohhYeYe()) {
+            pose.pushPose();
             EnhancedMath.OhhYeYePose oyyPose = EnhancedMath.ohhYeYeTransform(oyy.kaleido$ohhYeYeTime(), state.boundingBoxHeight);
             pose.translate(0.0F, oyyPose.halfHeight(), 0.0F);
             pose.rotateDegrees(Axis.YP, oyyPose.yawDegrees());
@@ -67,6 +67,8 @@ abstract class EntityRenderDispatcherMixin {
     private void kaleido$popOhhYeYePose(EntityRenderState state, CameraRenderState camera,
                                         double x, double y, double z, PoseStack pose,
                                         SubmitNodeCollector collector, CallbackInfo ci) {
-        pose.popPose();
+        if (state instanceof OhhYeYeRenderState oyy && oyy.kaleido$ohhYeYe()) {
+            pose.popPose();
+        }
     }
 }

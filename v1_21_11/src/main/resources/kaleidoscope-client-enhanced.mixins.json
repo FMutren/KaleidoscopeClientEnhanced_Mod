@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "kaleidoscope-client-enhanced.refmap.json",
   "client": [
+    "CustomDataAccessor",
     "PayloadCodecMixin",
     "ClientPacketListenerMixin",
     "TagNetworkPayloadAccessor",

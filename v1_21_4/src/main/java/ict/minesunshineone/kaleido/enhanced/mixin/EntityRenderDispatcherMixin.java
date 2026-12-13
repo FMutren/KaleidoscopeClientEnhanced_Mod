@@ -22,8 +22,8 @@ abstract class EntityRenderDispatcherMixin {
     private void kaleido$pushOhhYeYePose(Entity actor, double x, double y, double z, float partialTick,
                                          PoseStack pose, MultiBufferSource buffer, int light,
                                          EntityRenderer<?, ?> renderer, CallbackInfo ci) {
-        pose.pushPose();
         if (OhhYeYeClientEffect.isAffected(actor) && actor.level() != null) {
+            pose.pushPose();
             double time = (double) actor.level().getGameTime() + partialTick;
             EnhancedMath.OhhYeYePose oyyPose = EnhancedMath.ohhYeYeTransform(time, actor.getBbHeight());
             pose.translate(0.0F, oyyPose.halfHeight(), 0.0F);
@@ -40,6 +40,8 @@ abstract class EntityRenderDispatcherMixin {
     private void kaleido$popOhhYeYePose(Entity actor, double x, double y, double z, float partialTick,
                                         PoseStack pose, MultiBufferSource buffer, int light,
                                         EntityRenderer<?, ?> renderer, CallbackInfo ci) {
-        pose.popPose();
+        if (OhhYeYeClientEffect.isAffected(actor) && actor.level() != null) {
+            pose.popPose();
+        }
     }
 }

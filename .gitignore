@@ -5,9 +5,15 @@ build/
 run/
 */run/
 .idea/
+.vscode/
 *.iml
 out/
+local.properties
+__pycache__/
+*.py[cod]
 .DS_Store
 Thumbs.db
 *.log
 *.hprof
+*.tmp
+*.bak

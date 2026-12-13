@@ -489,7 +489,7 @@ public final class EnhancedWire {
             return current != null && local != null && this.listener.get() == current && this.actor.get() == local;
         }
 
-        private void clear() {
+        public void clear() {
             this.listener.clear();
             this.actor.clear();
         }
@@ -514,6 +514,11 @@ public final class EnhancedWire {
 
         public boolean enabled(Object currentListener) {
             return currentListener != null && this.enabledListener != null && this.enabledListener.get() == currentListener;
+        }
+
+        public void clear() {
+            this.enabledListener = null;
+            this.syntheticSnow = false;
         }
     }
 

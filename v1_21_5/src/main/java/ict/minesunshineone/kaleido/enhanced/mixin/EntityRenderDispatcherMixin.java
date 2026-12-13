@@ -1,5 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
@@ -19,17 +20,15 @@ import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntityRenderDispatcher.class)
 abstract class EntityRenderDispatcherMixin {
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    @Redirect(method = "render(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/EntityRenderer;)V",
+    @ModifyExpressionValue(method = "render(Lnet/minecraft/world/entity/Entity;DDDFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/renderer/entity/EntityRenderer;)V",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/client/renderer/entity/EntityRenderer;createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"))
-    private EntityRenderState kaleido$extractEnhancedEntityStates(EntityRenderer renderer, Entity actor, float partialTick) {
-        EntityRenderState state = renderer.createRenderState(actor, partialTick);
+    private EntityRenderState kaleido$extractEnhancedEntityStates(
+            EntityRenderState state, Entity actor, double x, double y, double z, float partialTick) {
         if (state instanceof GrassStealthRenderState grass) {
             grass.kaleido$grassHidden(GrassClientPrediction.hidden(actor));
         }
@@ -56,8 +55,8 @@ abstract class EntityRenderDispatcherMixin {
     private <S extends EntityRenderState> void kaleido$pushOhhYeYePose(
             S state, double x, double y, double z, PoseStack pose, MultiBufferSource buffer, int packedLight,
             EntityRenderer<?, S> renderer, CallbackInfo ci) {
-        pose.pushPose();
         if (state instanceof OhhYeYeRenderState oyy && oyy.kaleido$ohhYeYe()) {
+            pose.pushPose();
             EnhancedMath.OhhYeYePose oyyPose = EnhancedMath.ohhYeYeTransform(oyy.kaleido$ohhYeYeTime(), state.boundingBoxHeight);
             pose.translate(0.0F, oyyPose.halfHeight(), 0.0F);
             pose.mulPose(Axis.YP.rotationDegrees(oyyPose.yawDegrees()));
@@ -73,6 +72,8 @@ abstract class EntityRenderDispatcherMixin {
     private <S extends EntityRenderState> void kaleido$popOhhYeYePose(
             S state, double x, double y, double z, PoseStack pose, MultiBufferSource buffer, int packedLight,
             EntityRenderer<?, S> renderer, CallbackInfo ci) {
-        pose.popPose();
+        if (state instanceof OhhYeYeRenderState oyy && oyy.kaleido$ohhYeYe()) {
+            pose.popPose();
+        }
     }
 }

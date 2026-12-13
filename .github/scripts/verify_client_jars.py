@@ -363,8 +363,15 @@ def audit_unobf_mixins(mod_jar: Path, mc_jar: Path, mixin_pkg: str, client_mixin
                 vm = re.search(r'value="([^"]+)"', inv_body)
                 if vm:
                     invokers.append((vm.group(1), desc))
-            for kind in ("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyReturnValue"):
-                for ann_body in _extract_balanced_call(txt, f"org.spongepowered.asm.mixin.injection.{kind}("):
+            injector_specs = [
+                (kind, f"org.spongepowered.asm.mixin.injection.{kind}(")
+                for kind in ("Inject", "Redirect", "ModifyArg", "ModifyArgs", "ModifyVariable", "ModifyReturnValue")
+            ] + [
+                ("ModifyExpressionValue", "com.llamalad7.mixinextras.injector.ModifyExpressionValue("),
+                ("WrapOperation", "com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation("),
+            ]
+            for kind, prefix in injector_specs:
+                for ann_body in _extract_balanced_call(txt, prefix):
                     mm_arr = re.search(r"method=\[([^\]]+)\]", ann_body)
                     if mm_arr:
                         target_methods = re.findall(r'"([^"]+)"', mm_arr.group(1))
@@ -583,6 +590,12 @@ def audit_jar(
             cls_path = f"{mixin_pkg}/{mixin_name.replace('.', '/')}.class"
             if cls_path not in entries:
                 raise SystemExit(f"ERROR: {jar_path.name}: missing declared mixin class {cls_path}")
+            cls_bytes = zf.read(cls_path)
+            if b"Lorg/spongepowered/asm/mixin/injection/Redirect;" in cls_bytes:
+                raise SystemExit(
+                    f"ERROR: {jar_path.name}: forbidden @Redirect found in {cls_path} "
+                    "(use MixinExtras @ModifyExpressionValue/@WrapOperation or @Inject for mod compatibility)"
+                )
 
         # 3. Bundled :common classes & shared textures
         missing_common = [c for c in REQUIRED_COMMON_CLASSES if c not in entries]
