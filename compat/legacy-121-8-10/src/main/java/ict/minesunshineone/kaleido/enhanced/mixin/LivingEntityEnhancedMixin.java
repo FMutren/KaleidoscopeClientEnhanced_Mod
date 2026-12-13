@@ -3,6 +3,7 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
+import ict.minesunshineone.kaleido.enhanced.OilClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockMarker;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockState;
 import ict.minesunshineone.kaleido.enhanced.TropicalClientPrediction;
@@ -35,6 +36,12 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
     @Unique private CustomData kaleido$checkedData;
     @Unique private String kaleido$marker;
 
+    @ModifyExpressionValue(method = "aiStep", allow = 1, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;isAffectedByFluids()Z"))
+    private boolean kaleido$oilJump(boolean original) {
+        return original && !((Object) this instanceof Player actor && OilClientPrediction.jump(actor));
+    }
+
     @Inject(method = "getBlockSpeedFactor", at = @At("HEAD"), cancellable = true)
     private void kaleido$tropicalFactor(CallbackInfoReturnable<Float> cir) {
         Float value = TropicalClientPrediction.factor((LivingEntity) (Object) this);
@@ -45,16 +52,18 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
 
     @ModifyExpressionValue(method = "travel", at = @At(value = "INVOKE", ordinal = 0,
             target = "Lnet/minecraft/world/entity/LivingEntity;isInWater()Z"))
-    private boolean kaleido$dreamAirEnterFluidTravel(boolean original) {
+    private boolean kaleido$enterFluidTravel(boolean original) {
         return original || ((Object) this instanceof Player actor
-                && DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition())));
+                && (OilClientPrediction.travel(actor)
+                || DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition()))));
     }
 
     @ModifyExpressionValue(method = "travelInFluid", at = @At(value = "INVOKE", ordinal = 0,
             target = "Lnet/minecraft/world/entity/LivingEntity;isInWater()Z"))
-    private boolean kaleido$dreamAirAsWaterFluid(boolean original) {
+    private boolean kaleido$fluidTravel(boolean original) {
         return original || ((Object) this instanceof Player actor
-                && DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition())));
+                && (OilClientPrediction.travel(actor)
+                || DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition()))));
     }
 
     @Inject(method = "tick", at = @At("HEAD"))

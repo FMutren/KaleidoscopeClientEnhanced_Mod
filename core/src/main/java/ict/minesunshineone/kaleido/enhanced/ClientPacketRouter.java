@@ -14,12 +14,17 @@ import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 public final class ClientPacketRouter {
     private final ClientPacketListener listener;
     private final CapabilityBindings bindings = EnhancedPayloads.newBindings();
+    private final OilClientPrediction oil = new OilClientPrediction();
     private int paintingMask;
     private boolean hasPaintingMask;
     private int glasswareCarrierId;
 
     public ClientPacketRouter(ClientPacketListener listener) {
         this.listener = listener;
+    }
+
+    public OilClientPrediction oilMotion() {
+        return this.oil;
     }
 
     public int paintingShapeMask() {
@@ -81,6 +86,10 @@ public final class ClientPacketRouter {
             NumbClientPrediction.receiveSelf(listener, data);
         } else if (type == EnhancedPayloads.TIPSY_TRACKED) {
             UnifiedTrackedEffect.TIPSY.receive(listener, data);
+        } else if (type == EnhancedPayloads.OIL_OFFER) {
+            this.oil.offer(listener, data);
+        } else if (type == EnhancedPayloads.OIL_SELF) {
+            this.oil.receive(listener, data);
         } else if (type == EnhancedPayloads.OIL_PRESS) {
             OilPressClient.receive(listener, data);
         } else if (type == EnhancedPayloads.PAINTING_SHAPES) {
@@ -135,6 +144,7 @@ public final class ClientPacketRouter {
     }
 
     public void levelChanged() {
+        this.oil.reset(listener.getLevel() == null);
         UnifiedTrackedEffect.levelChanged(listener);
         AirJumpMotion.levelChanged(listener);
         BlockHudOverlay.clear(listener);

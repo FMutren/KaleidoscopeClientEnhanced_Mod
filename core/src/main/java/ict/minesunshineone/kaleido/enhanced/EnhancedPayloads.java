@@ -2,6 +2,7 @@ package ict.minesunshineone.kaleido.enhanced;
 
 import ict.minesunshineone.kaleido.enhanced.wire.CapabilityBindings;
 import ict.minesunshineone.kaleido.enhanced.wire.EnhancedWire;
+import ict.minesunshineone.kaleido.enhanced.wire.OilMotion;
 import ict.minesunshineone.kaleido.enhanced.wire.OilPressMotion;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.FriendlyByteBuf;
@@ -25,6 +26,8 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data, boolean
     public static final Type<EnhancedPayloads> TIPSY_TRACKED = type(EnhancedWire.TIPSY_TRACKED_CHANNEL);
     public static final Type<EnhancedPayloads> WET_FLOOR_PAINTING = type(EnhancedWire.WET_FLOOR_PAINTING_CHANNEL);
     public static final Type<EnhancedPayloads> PAINTING_SHAPES = type(EnhancedWire.PAINTING_SHAPES_CHANNEL);
+    public static final Type<EnhancedPayloads> OIL_OFFER = type(OilMotion.OFFER);
+    public static final Type<EnhancedPayloads> OIL_SELF = type(OilMotion.SELF);
     public static final Type<EnhancedPayloads> OIL_PRESS = type(OilPressMotion.CHANNEL);
 
     public static final Type<EnhancedPayloads> TROPICAL = type(EnhancedWire.TROPICAL_CHANNEL);
@@ -117,6 +120,8 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data, boolean
         addTracked(target, TIPSY_TRACKED);
         addFixed(target, WET_FLOOR_PAINTING, 1, false);
         addFixed(target, PAINTING_SHAPES, 1, false);
+        addFixed(target, OIL_OFFER, 0, false);
+        addFixed(target, OIL_SELF, OilMotion.BYTES, true);
         addFixed(target, OIL_PRESS, OilPressMotion.WIRE_BYTES, false);
 
         addTracked(target, TROPICAL);

@@ -36,6 +36,17 @@ public final class PayloadContract {
         check(large.data() == null, "oversized extension");
         var normal = (EnhancedPayloads) read(codec, "ict_kaleidoscope:client_enhanced/v1", new byte[0]);
         check(EnhancedPayloads.route(session, normal) == EnhancedPayloads.CLIENT_ENHANCED, "standard channel");
+        String oilOffer = "ict_kaleidoscope:oil_motion/offer/v1";
+        String oilSelf = "ict_kaleidoscope:oil_motion/self/v1";
+        var request = (EnhancedPayloads) read(codec, oilOffer, new byte[0]);
+        check(EnhancedPayloads.route(session, request) == EnhancedPayloads.OIL_OFFER
+                && request.data().length == 0 && request.type().id().toString().equals(oilOffer), "oil offer/ACK ID");
+        check(((EnhancedPayloads) read(codec, oilOffer, new byte[1])).data() == null, "bad oil offer");
+        var oil = (EnhancedPayloads) read(codec, oilSelf, new byte[20]);
+        check(EnhancedPayloads.route(session, oil) == EnhancedPayloads.OIL_SELF && oil.data().length == 20, "oil cell");
+        check(((EnhancedPayloads) read(codec, oilSelf, new byte[0])).data().length == 0, "oil exit");
+        check(((EnhancedPayloads) read(codec, oilSelf, new byte[19])).data() == null
+                && ((EnhancedPayloads) read(codec, oilSelf, new byte[21])).data() == null, "oil length bounds");
         System.out.println("PayloadContract: ALL PASSED");
     }
 

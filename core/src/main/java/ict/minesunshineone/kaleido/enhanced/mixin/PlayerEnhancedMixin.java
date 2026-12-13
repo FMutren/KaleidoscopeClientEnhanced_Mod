@@ -3,6 +3,7 @@ package ict.minesunshineone.kaleido.enhanced.mixin;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.LavaSwimming;
 import ict.minesunshineone.kaleido.enhanced.McCompat;
+import ict.minesunshineone.kaleido.enhanced.OilClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.OilPressClient;
 import ict.minesunshineone.kaleido.enhanced.wire.OilPressMotion;
 import net.minecraft.core.BlockPos;
@@ -23,6 +24,11 @@ abstract class PlayerEnhancedMixin implements OilPressClient.Actor {
     @Unique private ItemStack kaleido$pressStartTool = ItemStack.EMPTY;
     @Unique private Level kaleido$pressLevel;
     @Unique private int kaleido$pressSlot;
+
+    @Inject(method = "aiStep", at = @At("HEAD"))
+    private void kaleido$oilInput(CallbackInfo ci) {
+        OilClientPrediction.beginStep((Player) (Object) this);
+    }
 
     // --- Lava Swim ---
     @Inject(method = "isSwimming", at = @At("HEAD"), cancellable = true)

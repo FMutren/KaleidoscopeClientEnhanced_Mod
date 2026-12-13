@@ -12,6 +12,7 @@ public final class EnhancedWireContract {
     public static void main(String[] args) {
         testTracked();
         testBindings();
+        testOilMotion();
         testEffectSync();
         testBlockHud();
         testHudOptionsAndCache();
@@ -24,6 +25,47 @@ public final class EnhancedWireContract {
         EffectStatusContract.run();
         testEffectCatalogAndLayout();
         System.out.println("EnhancedWireContract: ALL PASSED");
+    }
+
+    private static void testOilMotion() {
+        OilMotion oil = new OilMotion();
+        byte[] empty = new byte[0];
+        byte[] cell = java.nio.ByteBuffer.allocate(20).putInt(42).putInt(-7).putInt(-32).putInt(9).putFloat(0.75F).array();
+        oil.receive(cell, 10, 0);
+        check(!oil.hasContact(), "Oil state cannot negotiate prediction");
+        check(!oil.offer(false, empty) && !oil.offer(true, null) && !oil.offer(true, new byte[1]), "Oil offer gate");
+        check(oil.offer(true, empty) && !oil.offer(true, empty), "One oil ACK per connection");
+        oil.receive(cell, 10, 0);
+        check(oil.depth(42, -7, -32, 9, -31.75, 13, 150_000_000L) == 0.5, "Oil depth at negative coordinates");
+        check(oil.depth(42, -7, -32, 9, -31.75, 14, 200_000_000L) == 0, "Oil tick expiry");
+        oil.receive(cell, 10, 0);
+        check(oil.depth(42, -7, -32, 9, -31.75, 11, 400_000_000L) == 0, "Oil stall expiry");
+        oil.receive(cell, 10, 0);
+        check(oil.depth(43, -7, -32, 9, -31.75, 11, 1) == 0, "Wrong oil owner");
+        oil.receive(cell, 10, 0);
+        check(oil.depth(42, -8, -32, 9, -31.75, 11, 1) == 0 && !oil.hasContact(), "Leaving oil cell clears lease");
+        oil.receive(cell, 10, 0);
+        check(oil.depth(42, -7, -32, 9, -31.25, 11, 1) == 0, "Above actual oil surface");
+        for (float height : new float[] {0, -1, 1.01F, Float.NaN, Float.POSITIVE_INFINITY}) {
+            oil.receive(java.nio.ByteBuffer.wrap(cell.clone()).putFloat(16, height).array(), 10, 0);
+            check(!oil.hasContact(), "Invalid oil height");
+        }
+        for (byte[] bad : new byte[][] {null, empty, new byte[19], new byte[21]}) {
+            oil.receive(cell, 10, 0);
+            oil.receive(bad, 11, 1);
+            check(!oil.hasContact(), "Oil reset or malformed update revokes contact");
+        }
+        oil.receive(cell, 10, 0);
+        oil.reset(false);
+        check(!oil.hasContact(), "No oil prediction across respawn");
+        oil.receive(cell, 12, 0);
+        check(oil.hasContact(), "Respawn retains negotiation");
+        oil.reset(true);
+        oil.receive(cell, 12, 0);
+        check(!oil.hasContact(), "Disconnect forgets negotiation");
+        check(!OilMotion.fluidJump(0, false, 0.4) && !OilMotion.fluidJump(0.4, true, 0.4)
+                && OilMotion.fluidJump(0.41, true, 0.4) && OilMotion.fluidJump(0.01, false, 0.4), "Oil jump threshold");
+        check(OilMotion.IMPULSE == (double) 0.04F, "Default non-water vertical impulse");
     }
 
     private static void testBindings() {

@@ -1,7 +1,9 @@
 package ict.minesunshineone.kaleido.enhanced.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import ict.minesunshineone.kaleido.enhanced.DreamClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.InvertedGravity;
+import ict.minesunshineone.kaleido.enhanced.OilClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockMarker;
 import ict.minesunshineone.kaleido.enhanced.SkewerClockState;
 import ict.minesunshineone.kaleido.enhanced.TropicalClientPrediction;
@@ -37,6 +39,12 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
     @Unique private CustomData kaleido$checkedData;
     @Unique private String kaleido$marker;
 
+    @ModifyExpressionValue(method = "aiStep", allow = 1, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;isAffectedByFluids()Z"))
+    private boolean kaleido$oilJump(boolean original) {
+        return original && !((Object) this instanceof Player actor && OilClientPrediction.jump(actor));
+    }
+
     // --- Nether Tropical Strider ---
     @Inject(method = "getBlockSpeedFactor", at = @At("HEAD"), cancellable = true)
     private void kaleido$tropicalFactor(CallbackInfoReturnable<Float> cir) {
@@ -46,18 +54,20 @@ abstract class LivingEntityEnhancedMixin implements SkewerClockState {
         }
     }
 
-    // --- End Dream air fluid travel ---
+    // Both paths use vanilla fluid travel without globally changing fluid detection.
     @Inject(method = "shouldTravelInFluid", at = @At("HEAD"), cancellable = true)
-    private void kaleido$dreamFluidEntry(FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof Player actor && DreamClientPrediction.fluid(actor, fluid)) {
+    private void kaleido$fluidEntry(FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player actor
+                && (OilClientPrediction.travel(actor) || DreamClientPrediction.fluid(actor, fluid))) {
             cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "travelInFluid", at = @At("HEAD"), cancellable = true)
-    private void kaleido$dreamAirAsFluid(Vec3 input, CallbackInfo ci) {
-        if ((Object) this instanceof Player actor && DreamClientPrediction.predicts(actor)
-                && DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition()))) {
+    private void kaleido$fluidTravel(Vec3 input, CallbackInfo ci) {
+        if ((Object) this instanceof Player actor && (OilClientPrediction.travel(actor)
+                || (DreamClientPrediction.predicts(actor)
+                && DreamClientPrediction.fluid(actor, actor.level().getFluidState(actor.blockPosition()))))) {
             this.travelInWater(input, this.getEffectiveGravity(), actor.getDeltaMovement().y <= 0, actor.getY());
             ci.cancel();
         }
