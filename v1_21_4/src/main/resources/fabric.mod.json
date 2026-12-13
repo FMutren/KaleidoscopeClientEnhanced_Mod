@@ -3,7 +3,8 @@
   "id": "kaleidoscope_client_enhanced",
   "version": "${version}",
   "name": "Kaleidoscope Client Enhanced",
-  "description": "Unified private Fabric 1.21.4 client enhancement mod for all 7 Kaleidoscope plugins: native MobEffect HUD, look-at block HUD cards, camera/vignette, animations, audio, and movement prediction.",
+  "description": "Unified Fabric 1.21.4 client enhancement mod for all 7 Kaleidoscope plugins: native MobEffect HUD, look-at block HUD cards, camera/vignette, animations, audio, and movement prediction.",
+  "license": "MIT",
   "environment": "client",
   "mixins": ["kaleidoscope-client-enhanced.mixins.json"],
   "depends": {

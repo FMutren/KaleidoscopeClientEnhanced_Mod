@@ -6,14 +6,16 @@
 
 ## 支持版本与产物
 
-单条命令即可构建全部 5 个独立客户端 JAR（输出至 `build/libs/`）：
+单条命令即可构建全部 7 个独立客户端 JAR（输出至 `build/libs/`）：
 
 | Minecraft 版本 | 产物文件名 | 字节码 / Java 要求 | Fabric Loader |
 | --- | --- | --- | --- |
-| `1.21.1` | `KaleidoscopeClientEnhanced-<version>+mc1.21.1.jar` | Java 21 (`major 65`) | `>=0.16.0` |
+| `1.21.1`（`~1.21.1`） | `KaleidoscopeClientEnhanced-<version>+mc1.21.1.jar` | Java 21 (`major 65`) | `>=0.16.0` |
 | `1.21.4` | `KaleidoscopeClientEnhanced-<version>+mc1.21.4.jar` | Java 21 (`major 65`) | `>=0.16.14` |
 | `1.21.8` | `KaleidoscopeClientEnhanced-<version>+mc1.21.8.jar` | Java 21 (`major 65`) | `>=0.17.2` |
 | `1.21.11` | `KaleidoscopeClientEnhanced-<version>+mc1.21.11.jar` | Java 21 (`major 65`) | `>=0.18.4` |
+| `26.1`（`~26.1`，含 `26.1.1`/`26.1.2`） | `KaleidoscopeClientEnhanced-<version>+mc26.1.jar` | Java 25（去混淆原生映射） | `>=0.18.5` |
+| `26.2`（`~26.2`） | `KaleidoscopeClientEnhanced-<version>+mc26.2.jar` | Java 25（去混淆原生映射） | `>=0.19.0` |
 | `26.3` | `KaleidoscopeClientEnhanced-<version>+mc26.3.jar` | Java 25（去混淆原生映射） | `>=0.19.3` |
 
 ---
@@ -67,18 +69,24 @@
 
 ## 一键构建
 
-需要 **JDK 25**（`1.21.x` 子模块通过 `--release 21` 编译并输出 Java 21 字节码，`26.3` 子模块编译为 Java 25）：
+需要 **JDK 25**（`1.21.x` 子模块通过 `--release 21` 编译并输出 Java 21 字节码，`26.1` / `26.2` / `26.3` 子模块编译为 Java 25）：
 
 ```bash
-# 校验 :common 通信契约，并一次性构建与汇总全部 5 个 MC 版本 JAR 到 build/libs/
+# 校验 :common 通信契约，并一次性构建与汇总全部 7 个 MC 版本 JAR 到 build/libs/
 ./gradlew buildAllClientJars
 ```
 
 Windows PowerShell 示例：
 
 ```powershell
-$env:JAVA_HOME = 'D:\Dev\Runtime\Java25'
+$env:JAVA_HOME = '<path-to-jdk25>'
 .\gradlew.bat buildAllClientJars --console=plain
 ```
 
-> 本地离线开发如需绕过 Loom 对 `26.3` 的联网解析，可额外传递可选参数 `-PtundraClientClasspathFile=<classpath文件> -PtundraClientMixinJar=<mixin.jar>`；默认（含 CI）完全自包含，无需任何额外参数。
+> 本地离线开发如需绕过 Loom 对 `26.x` 的联网解析，可额外传递可选参数 `-PtundraClientClasspathFile=<classpath文件> -PtundraClientMixinJar=<mixin.jar>`；默认（含 CI）完全自包含，无需任何额外参数。
+
+---
+
+## 开源协议 / License
+
+本项目采用 [MIT License](LICENSE) 开源发布。

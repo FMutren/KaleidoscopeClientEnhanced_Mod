@@ -1,0 +1,68 @@
+plugins {
+    id 'net.fabricmc.fabric-loom' version '1.16.3' apply false
+}
+
+def clientClasspathFile = providers.gradleProperty('tundraClientClasspathFile').orNull
+def useLocalClasspath = clientClasspathFile != null && !clientClasspathFile.trim().isEmpty()
+
+if (useLocalClasspath) {
+    apply plugin: 'java'
+} else {
+    apply plugin: 'net.fabricmc.fabric-loom'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+base {
+    archivesName = 'KaleidoscopeClientEnhanced'
+}
+
+version = "${rootProject.version}+mc26.1"
+
+dependencies {
+    implementation project(':common')
+    if (useLocalClasspath) {
+        def mixinJar = providers.gradleProperty('tundraClientMixinJar').get()
+        compileOnly files(file(clientClasspathFile).getText('UTF-8').trim().split(java.util.regex.Pattern.quote(File.pathSeparator)))
+        compileOnly files(mixinJar)
+    } else {
+        minecraft 'com.mojang:minecraft:26.1'
+        implementation 'net.fabricmc:fabric-loader:0.19.3'
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(25)
+    options.compilerArgs.add('-proc:none') // Unobfuscated, Mojang-named MC 26.1 (26.1.x) runtime.
+}
+
+def modMetadata = [version: rootProject.version]
+tasks.named('processResources', ProcessResources) {
+    inputs.properties(modMetadata)
+    filesMatching('fabric.mod.json') {
+        expand(modMetadata)
+    }
+}
+
+tasks.named('jar', Jar) {
+    dependsOn project(':common').tasks.named('classes')
+    archiveBaseName.set('KaleidoscopeClientEnhanced')
+    archiveVersion.set("${rootProject.version}+mc26.1")
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(project(':common').sourceSets.main.output)
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.register('enhancedClientJar') {
+    group = 'build'
+    description = 'Builds the standalone MC 26.1 (26.1.x) Fabric client JAR (bundling :common classes and shared assets).'
+    dependsOn tasks.named('jar')
+}

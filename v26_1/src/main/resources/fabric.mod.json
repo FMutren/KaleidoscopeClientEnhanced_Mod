@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "kaleidoscope_client_enhanced",
+  "version": "${version}",
+  "name": "Kaleidoscope Client Enhanced",
+  "description": "Unified Fabric 26.1 (26.1.x) client enhancement mod for all 7 Kaleidoscope plugins: native MobEffect HUD, look-at block HUD cards, camera/vignette, animations, audio, and movement prediction.",
+  "license": "MIT",
+  "environment": "client",
+  "mixins": ["kaleidoscope-client-enhanced.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.5",
+    "minecraft": "~26.1",
+    "java": ">=25"
+  },
+  "conflicts": {
+    "kaleido_tundra_prediction": "*",
+    "kaleido_private_companion": "*"
+  }
+}
