@@ -1,5 +1,6 @@
 package ict.minesunshineone.kaleido.enhanced.wire;
 
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -20,6 +21,10 @@ public final class EnhancedWireContract {
         testTreasureSense();
         testAmplifierAndGlassware();
         testMathAndStateMachines();
+        testSessionAndSelfEffect();
+        testMultiJump();
+        testAlternateSkewerClock();
+        testOilPressMotion();
         testConfigJson();
         EnhancedConfigContract.run();
         EffectStatusContract.run();
@@ -86,14 +91,19 @@ public final class EnhancedWireContract {
     private static void testTracked() {
         UUID uuid = UUID.fromString("12345678-9abc-def0-1234-56789abcdef0");
         EnhancedWire.Tracked src = new EnhancedWire.Tracked(42, uuid, true);
+        EnhancedWire.Tracked off = new EnhancedWire.Tracked(42, uuid, false);
         byte[] encoded = src.encode();
         check(encoded.length == 21, "Tracked must be 21 bytes");
         EnhancedWire.Tracked decoded = EnhancedWire.Tracked.read(encoded);
-        check(src.equals(decoded), "Tracked round-trip mismatch");
+        check(src.equals(decoded) && off.equals(EnhancedWire.Tracked.read(off.encode())),
+                "Tracked round-trip mismatch for enabled and disabled transitions");
         byte[] invalid = encoded.clone();
         invalid[20] = 2;
         check(EnhancedWire.Tracked.read(invalid) == null, "Invalid enabled byte must reject");
+        check(EnhancedWire.Tracked.read(null) == null, "Null tracked must reject");
+        check(EnhancedWire.Tracked.read(new byte[0]) == null, "Empty tracked must reject");
         check(EnhancedWire.Tracked.read(new byte[20]) == null, "Truncated tracked must reject");
+        check(EnhancedWire.Tracked.read(new byte[22]) == null, "Oversized tracked must reject");
     }
 
     private static void testEffectSync() {
@@ -182,17 +192,47 @@ public final class EnhancedWireContract {
     private static void testAmplifierAndGlassware() {
         check(Integer.valueOf(-1).equals(EnhancedWire.readAmplifier(EnhancedWire.encodeAmplifier(-1))), "Amp -1");
         check(Integer.valueOf(3).equals(EnhancedWire.readAmplifier(EnhancedWire.encodeAmplifier(3))), "Amp 3");
+        check(Integer.valueOf(2).equals(EnhancedWire.readAmplifier(new byte[]{0, 0, 0, 2})), "Amp 2 big-endian");
+        check(Integer.valueOf(255).equals(EnhancedWire.readAmplifier(new byte[]{0, 0, 0, -1})), "Amp 255 upper bound");
+        check(Integer.valueOf(-1).equals(EnhancedWire.readAmplifier(new byte[]{-1, -1, -1, -1})), "Amp -1 raw bytes");
         check(EnhancedWire.readAmplifier(EnhancedWire.encodeAmplifier(-2)) == null, "Amp -2 reject");
+        check(EnhancedWire.readAmplifier(new byte[]{-1, -1, -1, -2}) == null, "Amp -2 raw reject");
         check(EnhancedWire.readAmplifier(EnhancedWire.encodeAmplifier(256)) == null, "Amp 256 reject");
+        check(EnhancedWire.readAmplifier(new byte[]{0, 0, 1, 0}) == null, "Amp 256 raw reject");
+        check(EnhancedWire.readAmplifier(null) == null, "Amp null reject");
+        check(EnhancedWire.readAmplifier(new byte[3]) == null, "Amp truncated reject");
+        check(EnhancedWire.glasswareCarrier(new byte[]{1}) == 1, "Glassware 1");
         check(EnhancedWire.glasswareCarrier(new byte[]{2}) == 2, "Glassware 2");
+        check(EnhancedWire.glasswareCarrier(new byte[]{0}) == 0, "Glassware 0 -> disabled");
+        check(EnhancedWire.glasswareCarrier(new byte[]{3}) == 0, "Glassware 3 -> fail-closed 0");
         check(EnhancedWire.glasswareCarrier(new byte[]{9}) == 0, "Glassware invalid -> 0");
+        check(EnhancedWire.glasswareCarrier(new byte[]{2, 1}) == 0, "Glassware oversized -> 0");
+        check(EnhancedWire.glasswareCarrier(null) == 0, "Glassware null -> 0");
     }
 
     private static void testMathAndStateMachines() {
-        check(Math.abs(EnhancedWire.tundraSpeed(0.6f) - 1.3f) < 1e-6f, "Tundra speed");
-        check(Math.abs(EnhancedWire.tipsyRoll(0.0) - 0.3f) < 1e-5f, "Tipsy roll at t=0");
+        check(EnhancedWire.tundraSpeed(0.60f) == 1.3f
+                && EnhancedWire.tundraSpeed(0.98f) == 1.11f
+                && EnhancedWire.tundraSpeed(0.989f) == 1.1055f, "Tundra speed exact Java-float source coefficients");
+        check(Math.abs(EnhancedWire.tropicalSpeed(0.60f, 0.5f) - 1.04f) < 1e-6
+                && Math.abs(EnhancedWire.tropicalSpeed(0.989f, 0.5f) - 1.0011f) < 1e-6
+                && EnhancedWire.tropicalSpeed(0.60f, 1.0f) == 1.0f,
+                "Tropical speed single interpolation at living layer");
+        check(EnhancedWire.tipsyRoll(0.0) == 0.3f
+                && EnhancedWire.tipsyRoll(30.5) > 0
+                && EnhancedWire.tipsyRoll(95.5) < 0
+                && Math.abs(EnhancedWire.tipsyRoll(100.25)) <= 1.0f,
+                "Tipsy camera roll retains source waves and fractional tick");
         check(Math.abs(EnhancedMath.tipsyRoll(0.0, 2.0f) - 0.6f) < 1e-5f, "Scaled tipsy roll");
         check(EnhancedMath.tipsyVignetteAlpha(1.0f, 1.0f, 0.0) > 0.1f, "Tipsy vignette alpha");
+
+        double theta = EnhancedWire.numbAngle(1234567890L);
+        check(theta == 1234567890L * 0.0000000022D
+                && EnhancedWire.numbX(0) == 24f
+                && EnhancedWire.numbY(0) == 0f
+                && EnhancedWire.numbY(Math.PI / 2) == 24f
+                && Math.abs(Math.hypot(EnhancedWire.numbX(theta), EnhancedWire.numbY(theta)) - 24.0) < 2e-6,
+                "Numb crosshair moves in original GUI-pixel circle and phase");
 
         EnhancedMath.OhhYeYePose oyy = EnhancedMath.ohhYeYeTransform(5.0, 1.8f);
         check(oyy.scaleY() >= 0.75f && oyy.scaleY() <= 1.25f, "OhhYeYe squash bounds");
@@ -209,27 +249,164 @@ public final class EnhancedWireContract {
 
         check(EnhancedMath.argb(0x80, 0xFF, 0xB8, 0x5C) == 0x80FFB85C, "ARGB pack");
         check(EnhancedMath.argbWhite(1.0f) == 0xFFFFFFFF && EnhancedMath.argbWhite(0.0f) == 0x00FFFFFF, "ARGB white");
+    }
 
+    private static void testSessionAndSelfEffect() {
+        Object first = new Object();
+        Object other = new Object();
+        EnhancedWire.Session gate = new EnhancedWire.Session();
+        check(!gate.enabled(first), "No handshake by default");
+        gate.accept(first, first, true, List.of(159), null, 159);
+        check(gate.enabled(first) && !gate.enabled(other), "Only signalling listener may project");
+        gate.accept(first, first, false, null, null, 159);
+        check(gate.enabled(first), "Unrelated registries do not invalidate prediction");
+        gate.accept(other, first, true, List.of(), null, 159);
+        check(gate.enabled(first), "Retired gameplay listener does not disable current listener");
+        gate.accept(first, other, true, List.of(159), null, 159);
+        check(!gate.enabled(other), "Queued foreign snapshot cannot enable new connection");
+        gate.accept(other, other, true, List.of(159), null, 159);
+        check(gate.enabled(other) && !gate.enabled(first), "Second connection needs its own authoritative state");
+        gate.accept(other, other, true, List.of(), null, 159);
+        check(!gate.enabled(other), "Explicit restore clears");
+        gate.accept(other, other, true, List.of(159, 159), List.of(159), 159);
+        check(!gate.enabled(other), "Reject malformed marker");
+        gate.accept(other, other, true, List.of(159), null, 159);
+        gate.accept(other, other, true, null, null, 159);
+        check(!gate.enabled(other) && !gate.enabled(null), "Missing marker in authoritative entity snapshot clears");
+        gate.accept(first, first, true, List.of(159), List.of(159), 159);
+        check(gate.syntheticSnow(first) && !gate.syntheticSnow(other), "Synthetic tag suppression only on active listener");
+        gate.accept(first, first, true, List.of(159), List.of(), 159);
+        check(gate.enabled(first) && !gate.syntheticSnow(first), "Active state without synthetic membership preserves datapack tags");
+        gate.accept(first, first, true, List.of(159), List.of(159, 159), 159);
+        check(gate.enabled(first) && !gate.syntheticSnow(first), "Reject malformed synthetic tag without disabling active prediction");
+        gate.accept(first, first, true, List.of(), List.of(159), 159);
+        check(!gate.syntheticSnow(first), "No masking from synthetic marker alone");
+        gate.accept(first, first, true, List.of(1), List.of(1), 1);
+        check(gate.enabled(first) && gate.syntheticSnow(first), "Session enabled");
+        gate.clear();
+        check(!gate.enabled(first) && !gate.syntheticSnow(first), "Session cleared");
+
+        UUID uuid = UUID.fromString("12345678-abcd-ef00-1234-000000000abc");
+        EnhancedWire.Tracked on = new EnhancedWire.Tracked(644, uuid, true);
+        EnhancedWire.Tracked off = new EnhancedWire.Tracked(644, uuid, false);
+        byte[] bad = on.encode();
+        bad[bad.length - 1] = 2;
         EnhancedWire.SelfEffect self = new EnhancedWire.SelfEffect();
-        Object conn = new Object();
-        Object actor = new Object();
-        UUID uid = UUID.fromString("12345678-9abc-def0-1234-56789abcdef0");
-        self.accept(conn, conn, actor, 7, uid, new EnhancedWire.Tracked(7, uid, true).encode());
-        check(self.enabled(conn, actor), "SelfEffect enabled");
+        Object local = new Object();
+        Object replacement = new Object();
+        self.accept(other, first, local, 644, uuid, on.encode());
+        self.accept(first, first, local, 645, uuid, on.encode());
+        self.accept(first, first, local, 644, UUID.randomUUID(), on.encode());
+        self.accept(first, first, local, 644, uuid, bad);
+        check(!self.enabled(first, local), "SelfEffect ignores old connection, foreign entity and malformed payloads");
+        self.accept(first, first, local, 644, uuid, on.encode());
+        check(self.enabled(first, local) && !self.enabled(first, replacement) && !self.enabled(other, local),
+                "SelfEffect bound to both current connection and local entity instance");
+        self.accept(other, first, local, 644, uuid, new byte[0]);
+        check(self.enabled(first, local), "Stale reset cannot turn off current view");
+        self.accept(first, first, local, 644, uuid, off.encode());
+        check(!self.enabled(first, local), "Off transition clears SelfEffect");
+        self.accept(first, first, replacement, 644, uuid, on.encode());
+        check(self.enabled(first, replacement), "Same connection can rebind after player replacement");
+        self.accept(first, first, replacement, 644, uuid, new byte[0]);
+        check(!self.enabled(first, replacement), "Server shutdown empty payload clears SelfEffect");
+        self.accept(first, first, local, 644, uuid, on.encode());
         self.clear();
-        check(!self.enabled(conn, actor), "SelfEffect cleared");
+        check(!self.enabled(first, local), "SelfEffect cleared");
+    }
 
-        EnhancedWire.Session session = new EnhancedWire.Session();
-        session.accept(conn, conn, true, List.of(1), List.of(1), 1);
-        check(session.enabled(conn) && session.syntheticSnow(conn), "Session enabled");
-        session.clear();
-        check(!session.enabled(conn) && !session.syntheticSnow(conn), "Session cleared");
+    private static void testMultiJump() {
+        EnhancedWire.MultiJump jump = new EnhancedWire.MultiJump();
+        check(!jump.step(0, true, false, true, true, true), "Ground jumps refill but do not consume an air hop");
+        check(!jump.step(0, false, false, true, true, true), "Held ground jump does not trigger another hop");
+        check(!jump.step(0, false, false, true, true, false), "Release jump");
+        check(jump.step(0, false, false, true, true, true), "One source air jump at amplifier zero");
+        jump.step(0, false, false, true, true, false);
+        check(!jump.step(0, false, false, true, true, true), "Exhaustion until contact");
+        jump.step(1, false, true, true, false, false);
+        check(!jump.step(1, false, false, false, true, true), "Exclusions do not spend a hop");
+        jump.step(1, false, false, true, true, false);
+        check(jump.step(1, false, false, true, true, true), "Climbing refills the air-jump budget");
+        jump.step(-1, false, false, true, true, false);
+        check(!jump.step(1, false, false, true, true, true), "Effect removal clears stale budget");
 
-        EnhancedWire.MultiJump mj = new EnhancedWire.MultiJump();
-        check(!mj.step(0, true, false, false, false, false), "Ground refill");
-        check(mj.step(0, false, false, true, true, true), "First air jump");
-        check(!mj.step(0, false, false, true, true, false), "Release jump");
-        check(!mj.step(0, false, false, true, true, true), "Exhausted jump");
+        EnhancedWire.MultiJump gate = new EnhancedWire.MultiJump();
+        check(!gate.candidate(false, false, true) && gate.candidate(false, true, true),
+                "Climbable can refill and allow a press on the same tick");
+        check(gate.step(1, false, true, true, true, true), "First jump from climbable support");
+        check(!gate.candidate(false, false, true), "Holding a press needs no movement or equipment queries");
+        gate.step(1, false, false, false, false, false);
+        check(!gate.step(1, false, false, true, false, true) && !gate.candidate(false, false, true),
+                "Ascending press cannot fire later simply by holding into descent");
+        gate.step(1, false, false, false, false, false);
+        check(gate.candidate(false, false, true) && gate.step(1, false, false, true, true, true),
+                "Rejected edge preserves the last jump for a new press");
+        gate.step(1, false, false, false, false, false);
+        check(!gate.candidate(false, false, true), "Exhausted budget skips all expensive checks");
+
+        gate.step(1, true, false, false, false, true);
+        gate.reset();
+        check(!gate.candidate(false, false, true) && gate.candidate(false, true, true),
+                "Reset discards both old budget and held edge without changing effect level");
+    }
+
+    private static void testAlternateSkewerClock() {
+        AlternateSkewerClock skewer = new AlternateSkewerClock();
+        check(skewer.reconcile(null, 100, 100) == 100 && !skewer.adjusted(), "No speculative branch");
+        check(skewer.reconcile("alt-first", 100, 96) == 86 && skewer.adjusted(), "Same elapsed offset");
+        check(skewer.reconcile("alt-first", 100, 81) == 81, "No double correction");
+        check(skewer.reconcile(null, 100, 70) == 80 && !skewer.adjusted(), "Stack refresh removing marker restores baseline");
+        check(skewer.reconcile("alt-first", 100, 97) == 97, "Retired marker cannot restart correction");
+        check(skewer.reconcile("alt-second", 100, 8) == 8 && !skewer.adjusted(), "Too late cannot skip native end");
+        check(skewer.reconcile("alt-third", 90, 89) == 89 && !skewer.adjusted(), "Do not override an already correct component");
+        check(skewer.reconcile("alt-fourth", 100, 95) == 85 && skewer.adjusted(), "Fresh token can correct a new use");
+        skewer.stopped();
+        check(skewer.reconcile("alt-fourth", 100, 100) == 100 && !skewer.adjusted(), "Stop cannot reuse a stale marker");
+    }
+
+    private static void testOilPressMotion() {
+        UUID uuid = UUID.fromString("12345678-abcd-ef00-1234-000000000abc");
+        byte[] cue = ByteBuffer.allocate(OilPressMotion.WIRE_BYTES)
+                .putInt(210)
+                .putLong(uuid.getMostSignificantBits())
+                .putLong(uuid.getLeastSignificantBits())
+                .putInt(140)
+                .putInt(402)
+                .array();
+        check(new OilPressMotion.Strike(210, uuid, 140, 402).equals(OilPressMotion.Strike.read(cue)),
+                "Strike handshake and actor identity");
+        ByteBuffer.wrap(cue).putInt(cue.length - Integer.BYTES, -2);
+        check(OilPressMotion.Strike.read(cue) == null
+                && OilPressMotion.Strike.read(new byte[29]) == null
+                && OilPressMotion.Strike.read(null) == null,
+                "Invalid strike body ignored");
+
+        OilPressMotion.Clock clock = new OilPressMotion.Clock();
+        check(clock.fraction(50, 0) < 0 && clock.accept(140, 50), "New actor has no speculative strike");
+        check(!clock.accept(140, 51) && !clock.accept(139, 52) && clock.fraction(50, 0) == 0,
+                "Stale or duplicate cue cannot restart animation");
+        check(clock.fraction(55, 0.5F) == 5.5F / 9F
+                && clock.fraction(56, 0) == 6F / 9F
+                && clock.fraction(59, 0) < 0,
+                "Six-tick impact, fractional recovery and tick-nine expiry");
+
+        OilPressMotion.ToolPose strike = OilPressMotion.firstPerson(clock.fraction(56, 0));
+        check(close(strike.x(), 0) && close(strike.y(), -0.26F) && close(strike.z(), -0.96F)
+                && close(strike.xRot(), 36F) && close(strike.scale(), 1.35F),
+                "First-person original impact pose");
+        OilPressMotion.ToolPose third = OilPressMotion.thirdPerson(clock.fraction(56, 0), true);
+        check(close(third.y(), 0.46F) && close(third.z(), -0.54F) && close(third.xRot(), 90F)
+                && close(OilPressMotion.arm(6F / 9F, 0.5F), -0.72F),
+                "Original third-person strike pose");
+        check(close(OilPressMotion.thirdPerson(1, true).x(), -0.34F)
+                && close(OilPressMotion.thirdPerson(1, false).x(), 0.34F)
+                && close(OilPressMotion.firstPerson(1).xRot(), 0)
+                && close(OilPressMotion.arm(1, 0.5F), 0.5F),
+                "Handed recovery and return to unmodified pose");
+    }
+
+    private static boolean close(float a, float b) {
+        return Math.abs(a - b) < 1E-5F;
     }
 
     private static void testConfigJson() {
