@@ -1,0 +1,35 @@
+plugins {
+    id 'base'
+}
+
+def resolvedVersion = providers.gradleProperty('modVersion')
+        .orElse(providers.gradleProperty('version'))
+        .orElse('1.0.0')
+        .get()
+
+allprojects {
+    group = 'ict.minesunshineone.kaleido'
+    version = resolvedVersion
+}
+
+tasks.named('check') {
+    dependsOn ':common:check'
+}
+
+def collectClientJars = tasks.register('collectClientJars', Copy) {
+    group = 'build'
+    description = 'Collects all built per-version KaleidoscopeClientEnhanced JARs into build/libs/.'
+    into layout.buildDirectory.dir('libs')
+    dependsOn ':v1_21_1:remapJar', ':v1_21_4:remapJar', ':v1_21_8:remapJar', ':v1_21_11:remapJar', ':v26_3:jar'
+    from(project(':v1_21_1').tasks.named('remapJar'))
+    from(project(':v1_21_4').tasks.named('remapJar'))
+    from(project(':v1_21_8').tasks.named('remapJar'))
+    from(project(':v1_21_11').tasks.named('remapJar'))
+    from(project(':v26_3').tasks.named('jar'))
+}
+
+tasks.register('buildAllClientJars') {
+    group = 'build'
+    description = 'Verifies :common wire contracts and builds & collects all 5 per-version client JARs.'
+    dependsOn ':common:check', collectClientJars
+}

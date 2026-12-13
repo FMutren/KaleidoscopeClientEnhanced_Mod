@@ -1,0 +1,134 @@
+name: CI & Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version override (e.g. 1.0.0; defaults to build.gradle version)'
+        required: false
+        default: ''
+      create_release:
+        description: 'Publish a GitHub Release with all 5 MC version JARs'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache Fabric Loom artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/fabric-loom
+            .gradle/loom-cache
+          key: loom-cache-${{ runner.os }}-${{ hashFiles('**/build.gradle', 'settings.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            loom-cache-${{ runner.os }}-
+
+      - name: Resolve build version & release mode
+        id: meta
+        shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
+          CREATE_RELEASE: ${{ inputs.create_release }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+            if [[ "$GITHUB_REF_NAME" != "v${VER}" || ( -n "$REQUESTED_VERSION" && "$REQUESTED_VERSION" != "$VER" ) ]]; then
+              echo "::error::Version must match the selected v<version> tag"
+              exit 1
+            fi
+          elif [[ -n "$REQUESTED_VERSION" ]]; then
+            VER="$REQUESTED_VERSION"
+          else
+            VER=$(grep -E "orElse\('[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?'\)" build.gradle | head -n1 | sed -E "s/.*orElse\('([^']+)'\).*/\1/")
+          fi
+          if [[ ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid version: ${VER}"
+            exit 1
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF_TYPE" == tag || "$CREATE_RELEASE" == true ]]; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build all 5 client JARs (MC 1.21.1–26.3)
+        run: |
+          chmod +x gradlew
+          ./gradlew buildAllClientJars \
+            -PmodVersion="${{ steps.meta.outputs.version }}" \
+            --console=plain --no-daemon --no-configuration-cache
+
+      - name: Verify all 5 JARs & generate release notes
+        run: |
+          python3 .github/scripts/verify_client_jars.py \
+            --libs build/libs \
+            --version "${{ steps.meta.outputs.version }}" \
+            --sha256-out build/libs/SHA256SUMS.txt \
+            --release-notes-out build/release-notes.md
+
+      - name: Upload CI build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KaleidoscopeClientEnhanced-${{ steps.meta.outputs.version }}
+          path: |
+            build/libs/KaleidoscopeClientEnhanced-*.jar
+            build/libs/SHA256SUMS.txt
+            build/release-notes.md
+          retention-days: 7
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ steps.meta.outputs.version }}"
+          TAG="v${VER}"
+          TITLE="Kaleidoscope Client Enhanced ${TAG}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release edit "${TAG}" --title "${TITLE}" --notes-file build/release-notes.md
+            gh release upload "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt --clobber
+          elif git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            gh release create "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt \
+              --title "${TITLE}" \
+              --notes-file build/release-notes.md \
+              --verify-tag
+          else
+            gh release create "${TAG}" build/libs/KaleidoscopeClientEnhanced-*.jar build/libs/SHA256SUMS.txt \
+              --title "${TITLE}" \
+              --notes-file build/release-notes.md \
+              --target "${GITHUB_SHA}"
+          fi

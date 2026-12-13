@@ -1,0 +1,54 @@
+plugins {
+    id 'net.fabricmc.fabric-loom-remap' version '1.16.3'
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release.set(21)
+}
+
+base {
+    archivesName = 'KaleidoscopeClientEnhanced'
+}
+
+version = "${project.version}+mc1.21.1"
+
+dependencies {
+    minecraft 'com.mojang:minecraft:1.21.1'
+    mappings loom.officialMojangMappings()
+    modImplementation 'net.fabricmc:fabric-loader:0.16.14'
+    implementation project(':common')
+}
+
+loom {
+    mixin {
+        useLegacyMixinAp = true
+        defaultRefmapName = 'kaleidoscope-client-enhanced.refmap.json'
+    }
+}
+
+def modMetadata = [version: rootProject.version]
+tasks.named('processResources', ProcessResources) {
+    inputs.properties(modMetadata)
+    filesMatching('fabric.mod.json') {
+        expand(modMetadata)
+    }
+}
+
+tasks.named('jar', Jar) {
+    dependsOn project(':common').tasks.named('classes')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(project(':common').sourceSets.main.output)
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+tasks.named('remapJar') {
+    archiveBaseName.set('KaleidoscopeClientEnhanced')
+    archiveVersion.set("${rootProject.version}+mc1.21.1")
+}

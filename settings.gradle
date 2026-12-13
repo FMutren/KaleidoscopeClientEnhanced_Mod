@@ -1,0 +1,14 @@
+pluginManagement {
+    repositories {
+        maven {
+            name = 'Fabric'
+            url = 'https://maven.fabricmc.net/'
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+rootProject.name = 'fabric-client-enhanced'
+
+include 'common', 'v26_3', 'v1_21_1', 'v1_21_4', 'v1_21_8', 'v1_21_11'

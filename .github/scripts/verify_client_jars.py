@@ -1,0 +1,375 @@
+#!/usr/bin/env python3
+"""Audit all 5 KaleidoscopeClientEnhanced Fabric client JARs and optionally emit SHA256SUMS + release notes."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import struct
+import subprocess
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+
+EXPECTED_TARGETS: list[tuple[str, str, str, int, bool, str]] = [
+    # (mc_tag, expected_depends_mc, expected_depends_java, max_major, require_refmap, loader_desc)
+    ("1.21.1", "~1.21.1", ">=21", 65, True, "Fabric Loader `>=0.16.0`"),
+    ("1.21.4", "1.21.4", ">=21", 65, True, "Fabric Loader `>=0.16.14`"),
+    ("1.21.8", "1.21.8", ">=21", 65, True, "Fabric Loader `>=0.17.2`"),
+    ("1.21.11", "1.21.11", ">=21", 65, True, "Fabric Loader `>=0.18.4`"),
+    ("26.3", "26.3", ">=25", 69, False, "Fabric Loader `>=0.19.3`"),
+]
+
+REQUIRED_COMMON_CLASSES = [
+    "ict/minesunshineone/kaleido/enhanced/wire/EnhancedWire.class",
+    "ict/minesunshineone/kaleido/enhanced/wire/EnhancedConfigData.class",
+    "ict/minesunshineone/kaleido/enhanced/wire/EnhancedEffectNames.class",
+    "ict/minesunshineone/kaleido/enhanced/wire/EffectStatusLayout.class",
+    "ict/minesunshineone/kaleido/enhanced/wire/EnhancedMath.class",
+]
+
+REQUIRED_TEXTURES = [
+    "assets/kaleidoscopecookery/textures/gui/trash_can_overlay.png",
+    "assets/kaleidoscope_cookery/textures/gui/trash_can_overlay.png",
+    "assets/smc/textures/mob_effect/ohh_ye_ye.png",
+]
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+UNMAPPED_MC_PATTERN = re.compile(r"net/minecraft/(?!class_\d+)")
+JAR_NAME_PATTERN = re.compile(r"^KaleidoscopeClientEnhanced-([0-9A-Za-z._-]+)\+mc([0-9.]+)\.jar$")
+
+
+@dataclass
+class JarAudit:
+    mc_tag: str
+    path: Path
+    size_bytes: int
+    sha256: str
+    max_major: int
+    class_count: int
+    refmap_entries: int
+    loader_desc: str
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def detect_version(libs_dir: Path, explicit_version: str | None) -> str:
+    if explicit_version:
+        return explicit_version
+    versions: set[str] = set()
+    for jar in sorted(libs_dir.glob("*.jar")):
+        match = JAR_NAME_PATTERN.match(jar.name)
+        if match:
+            versions.add(match.group(1))
+    if len(versions) != 1:
+        raise SystemExit(
+            f"ERROR: Could not uniquely detect mod version from JARs in {libs_dir}; found versions={sorted(versions)}"
+        )
+    return next(iter(versions))
+
+
+def audit_refmap(zf: zipfile.ZipFile, jar_name: str) -> int:
+    refmap_name = "kaleidoscope-client-enhanced.refmap.json"
+    if refmap_name not in zf.namelist():
+        raise SystemExit(f"ERROR: {jar_name}: missing {refmap_name}")
+    data = json.loads(zf.read(refmap_name).decode("utf-8"))
+    mappings = data.get("mappings")
+    if not isinstance(mappings, dict) or not mappings:
+        raise SystemExit(f"ERROR: {jar_name}: {refmap_name} has empty or invalid 'mappings'")
+
+    sections: list[tuple[str, dict]] = [("mappings", mappings)]
+    named_intermediary = data.get("data", {}).get("named:intermediary")
+    if isinstance(named_intermediary, dict):
+        sections.append(("data.named:intermediary", named_intermediary))
+
+    unmapped: list[str] = []
+    entry_count = 0
+    for section_name, section in sections:
+        for mixin_cls, entries in section.items():
+            if not isinstance(entries, dict):
+                raise SystemExit(f"ERROR: {jar_name}: invalid refmap block {section_name}.{mixin_cls}")
+            for key, mapped in entries.items():
+                if section_name == "mappings":
+                    entry_count += 1
+                if not isinstance(mapped, str) or not mapped.strip():
+                    unmapped.append(f"{section_name}:{mixin_cls}:{key} -> <empty>")
+                    continue
+                if UNMAPPED_MC_PATTERN.search(mapped):
+                    unmapped.append(f"{section_name}:{mixin_cls}:{key} -> {mapped}")
+
+    if entry_count == 0:
+        raise SystemExit(f"ERROR: {jar_name}: {refmap_name} has 0 mapping entries")
+    if unmapped:
+        preview = "\n  ".join(unmapped[:10])
+        raise SystemExit(
+            f"ERROR: {jar_name}: found {len(unmapped)} unmapped Intermediary refmap entries:\n  {preview}"
+        )
+    return entry_count
+
+
+def audit_jar(
+    jar_path: Path,
+    mod_version: str,
+    mc_tag: str,
+    expected_mc: str,
+    expected_java: str,
+    max_allowed_major: int,
+    require_refmap: bool,
+    loader_desc: str,
+) -> JarAudit:
+    if not jar_path.is_file():
+        raise SystemExit(f"ERROR: missing expected JAR: {jar_path}")
+
+    with zipfile.ZipFile(jar_path) as zf:
+        entries = set(zf.namelist())
+
+        # 1. fabric.mod.json metadata
+        if "fabric.mod.json" not in entries:
+            raise SystemExit(f"ERROR: {jar_path.name}: missing fabric.mod.json")
+        meta = json.loads(zf.read("fabric.mod.json").decode("utf-8"))
+        if meta.get("id") != "kaleidoscope_client_enhanced":
+            raise SystemExit(f"ERROR: {jar_path.name}: unexpected mod id {meta.get('id')!r}")
+        if meta.get("version") != mod_version or "${" in str(meta.get("version", "")):
+            raise SystemExit(
+                f"ERROR: {jar_path.name}: expected fabric.mod.json version={mod_version!r}, got {meta.get('version')!r}"
+            )
+        if meta.get("environment") != "client":
+            raise SystemExit(f"ERROR: {jar_path.name}: expected environment='client', got {meta.get('environment')!r}")
+
+        depends = meta.get("depends", {})
+        if depends.get("minecraft") != expected_mc:
+            raise SystemExit(
+                f"ERROR: {jar_path.name}: expected depends.minecraft={expected_mc!r}, got {depends.get('minecraft')!r}"
+            )
+        if depends.get("java") != expected_java:
+            raise SystemExit(
+                f"ERROR: {jar_path.name}: expected depends.java={expected_java!r}, got {depends.get('java')!r}"
+            )
+
+        conflicts = meta.get("conflicts", {})
+        for legacy_mod in ("kaleido_tundra_prediction", "kaleido_private_companion"):
+            if legacy_mod not in conflicts:
+                raise SystemExit(f"ERROR: {jar_path.name}: missing conflict entry for {legacy_mod}")
+
+        # 2. Mixin config & referenced mixin classes
+        mixin_cfg_name = "kaleidoscope-client-enhanced.mixins.json"
+        if mixin_cfg_name not in entries:
+            raise SystemExit(f"ERROR: {jar_path.name}: missing {mixin_cfg_name}")
+        mixin_cfg = json.loads(zf.read(mixin_cfg_name).decode("utf-8"))
+        mixin_pkg = mixin_cfg.get("package", "").replace(".", "/")
+        client_mixins = mixin_cfg.get("client", [])
+        if not mixin_pkg or not client_mixins:
+            raise SystemExit(f"ERROR: {jar_path.name}: invalid mixin config {mixin_cfg_name}")
+        for mixin_name in client_mixins:
+            cls_path = f"{mixin_pkg}/{mixin_name.replace('.', '/')}.class"
+            if cls_path not in entries:
+                raise SystemExit(f"ERROR: {jar_path.name}: missing declared mixin class {cls_path}")
+
+        # 3. Bundled :common classes & shared textures
+        missing_common = [c for c in REQUIRED_COMMON_CLASSES if c not in entries]
+        if missing_common:
+            raise SystemExit(f"ERROR: {jar_path.name}: missing bundled :common classes: {missing_common}")
+
+        for tex in REQUIRED_TEXTURES:
+            if tex not in entries:
+                raise SystemExit(f"ERROR: {jar_path.name}: missing bundled texture {tex}")
+            if not zf.read(tex).startswith(PNG_MAGIC):
+                raise SystemExit(f"ERROR: {jar_path.name}: invalid PNG header in {tex}")
+
+        # 4. Intermediary refmap verification for 1.21.x
+        refmap_entries = audit_refmap(zf, jar_path.name) if require_refmap else 0
+
+        # 5. Bytecode major version check across all classes
+        max_major = 0
+        class_count = 0
+        for info in zf.infolist():
+            if not info.filename.endswith(".class"):
+                continue
+            class_count += 1
+            with zf.open(info) as stream:
+                header = stream.read(8)
+            if len(header) != 8 or header[:4] != b"\xca\xfe\xba\xbe":
+                raise SystemExit(f"ERROR: {jar_path.name}: invalid class header in {info.filename}")
+            major = struct.unpack(">H", header[6:8])[0]
+            limit = 65 if "/wire/" in info.filename else max_allowed_major
+            if major > limit:
+                raise SystemExit(
+                    f"ERROR: {jar_path.name}: {info.filename} has class major {major} > allowed {limit}"
+                )
+            max_major = max(max_major, major)
+
+        if class_count == 0:
+            raise SystemExit(f"ERROR: {jar_path.name}: contains no .class files")
+        if max_major != max_allowed_major:
+            raise SystemExit(
+                f"ERROR: {jar_path.name}: expected max class major {max_allowed_major}, got {max_major}"
+            )
+
+    digest = sha256_file(jar_path)
+    size_bytes = jar_path.stat().st_size
+    refmap_msg = f", refmap_entries={refmap_entries}" if require_refmap else ", refmap=n/a(unobfuscated)"
+    print(
+        f"OK {jar_path.name}: size={size_bytes / 1024:.1f} KiB, "
+        f"classes={class_count}, maxMajor={max_major}{refmap_msg}"
+    )
+    return JarAudit(
+        mc_tag=mc_tag,
+        path=jar_path,
+        size_bytes=size_bytes,
+        sha256=digest,
+        max_major=max_major,
+        class_count=class_count,
+        refmap_entries=refmap_entries,
+        loader_desc=loader_desc,
+    )
+
+
+def git_out(*args: str) -> str:
+    res = subprocess.run(["git", *args], capture_output=True, text=True)
+    return res.stdout.strip() if res.returncode == 0 else ""
+
+
+def collect_changelog(current_tag: str, repo_slug: str) -> tuple[str, str]:
+    tags = [t for t in git_out("tag", "--sort=-v:refname", "--merged", "HEAD").splitlines() if t]
+    prev_tag = next((t for t in tags if t != current_tag), "")
+    if prev_tag:
+        raw = git_out("log", "--no-merges", "--pretty=format:%h\t%s", f"{prev_tag}..HEAD")
+    else:
+        raw = git_out("log", "--no-merges", "-n", "25", "--pretty=format:%h\t%s")
+
+    groups: dict[str, list[str]] = {"feat": [], "fix": [], "perf": [], "build": [], "other": []}
+    for line in raw.splitlines():
+        if "\t" not in line:
+            continue
+        sha, subj = line.split("\t", 1)
+        s_low = subj.lower()
+        link = f"[`{sha}`](https://github.com/{repo_slug}/commit/{sha})" if repo_slug else f"`{sha}`"
+        entry = f"- {subj} ({link})"
+        if re.match(r"^(feat|feature)(\(|:|\s)", s_low):
+            groups["feat"].append(entry)
+        elif re.match(r"^fix(\(|:|\s)", s_low) or "fix " in s_low or "修复" in subj:
+            groups["fix"].append(entry)
+        elif re.match(r"^perf(\(|:|\s)", s_low) or "optimiz" in s_low or "性能" in subj:
+            groups["perf"].append(entry)
+        elif re.match(r"^(build|ci|chore|docs|refactor)(\(|:|\s)", s_low):
+            groups["build"].append(entry)
+        else:
+            groups["other"].append(entry)
+
+    sections = []
+    for key, title in [
+        ("feat", "### Features / 新特性"),
+        ("fix", "### Bug Fixes / 问题修复"),
+        ("perf", "### Performance / 性能优化"),
+        ("build", "### Build, CI & Maintenance / 构建与维护"),
+        ("other", "### Other Changes / 其他变更"),
+    ]:
+        if groups[key]:
+            sections.append(title + "\n" + "\n".join(groups[key]))
+    if not sections:
+        sections.append("- Initial multi-version release.")
+
+    compare_line = ""
+    if prev_tag and repo_slug:
+        compare_line = f"**Full Changelog**: https://github.com/{repo_slug}/compare/{prev_tag}...{current_tag}"
+    elif repo_slug:
+        compare_line = f"**Commits**: https://github.com/{repo_slug}/commits/{current_tag}"
+    return "\n\n".join(sections), compare_line
+
+
+def write_release_notes(out_path: Path, mod_version: str, audits: list[JarAudit]) -> None:
+    repo_slug = os.environ.get("GITHUB_REPOSITORY", "")
+    tag_name = f"v{mod_version}"
+    rows = []
+    for item in audits:
+        size_kib = item.size_bytes / 1024.0
+        java_desc = "Java 21 (`major 65`)" if item.max_major == 65 else "Java 25 (`major 69`)"
+        rows.append(
+            f"| `MC {item.mc_tag}` | `{item.path.name}` | {size_kib:.1f} KiB | "
+            f"{item.loader_desc} / {java_desc} | `{item.sha256[:16]}...` |"
+        )
+    changelog_md, compare_line = collect_changelog(tag_name, repo_slug)
+    notes = f"""# Kaleidoscope Client Enhanced `{tag_name}`
+
+## 运行环境 / Compatibility
+- **支持版本**: Minecraft `1.21.1`、`1.21.4`、`1.21.8`、`1.21.11`、`26.3`（Fabric 客户端，**零 Fabric API 依赖**）
+- **替代说明**: 单 JAR 即插即用，完全替代旧版 `KaleidoscopeTundraPrediction` 与 `KaleidoscopePrivateCompanion`（安装前请移除旧版）
+- **配置文件**: `config/kaleidoscope_client_enhanced.json`（支持 `F3+T` 热重载）
+
+## 发布产物 / Artifacts
+| MC 版本 | 文件 | 大小 | 运行要求 | SHA-256 (前 16 位) |
+| --- | --- | ---: | --- | --- |
+{chr(10).join(rows)}
+
+完整校验值见附件 `SHA256SUMS.txt`。
+
+## 变更日志 / Changelog
+{changelog_md}
+
+{compare_line}
+"""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(notes.strip() + "\n", encoding="utf-8")
+    print(f"Generated release notes: {out_path}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Verify all 5 KaleidoscopeClientEnhanced JARs.")
+    parser.add_argument("--libs", type=Path, default=Path("build/libs"), help="Directory containing built JARs.")
+    parser.add_argument("--version", default=None, help="Expected mod version (auto-detected if omitted).")
+    parser.add_argument("--sha256-out", type=Path, default=None, help="Optional path to write SHA256SUMS.txt.")
+    parser.add_argument("--release-notes-out", type=Path, default=None, help="Optional path to write release notes.")
+    args = parser.parse_args()
+
+    libs_dir = args.libs.resolve()
+    if not libs_dir.is_dir():
+        raise SystemExit(f"ERROR: libs directory does not exist: {libs_dir}")
+
+    mod_version = detect_version(libs_dir, args.version)
+    expected_names = {f"KaleidoscopeClientEnhanced-{mod_version}+mc{mc}.jar" for mc, *_ in EXPECTED_TARGETS}
+    actual_names = {p.name for p in libs_dir.glob("*.jar")}
+    if actual_names != expected_names:
+        missing = sorted(expected_names - actual_names)
+        extra = sorted(actual_names - expected_names)
+        raise SystemExit(
+            f"ERROR: exact 5 JARs mismatch in {libs_dir}\n  missing={missing}\n  extra={extra}"
+        )
+
+    audits: list[JarAudit] = []
+    for mc_tag, expected_mc, expected_java, max_major, require_refmap, loader_desc in EXPECTED_TARGETS:
+        jar_path = libs_dir / f"KaleidoscopeClientEnhanced-{mod_version}+mc{mc_tag}.jar"
+        audits.append(
+            audit_jar(
+                jar_path=jar_path,
+                mod_version=mod_version,
+                mc_tag=mc_tag,
+                expected_mc=expected_mc,
+                expected_java=expected_java,
+                max_allowed_major=max_major,
+                require_refmap=require_refmap,
+                loader_desc=loader_desc,
+            )
+        )
+
+    if args.sha256_out is not None:
+        args.sha256_out.parent.mkdir(parents=True, exist_ok=True)
+        sha_lines = [f"{a.sha256}  {a.path.name}" for a in audits]
+        args.sha256_out.write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
+        print(f"Generated checksums: {args.sha256_out}")
+
+    if args.release_notes_out is not None:
+        write_release_notes(args.release_notes_out, mod_version, audits)
+
+    print(f"ALL 5 CLIENT JARS VERIFIED (version={mod_version})")
+
+
+if __name__ == "__main__":
+    main()
