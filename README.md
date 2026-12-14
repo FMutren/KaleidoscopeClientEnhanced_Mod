@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/actions/workflows/ci-release.yml"><img src="https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/actions/workflows/ci-release.yml/badge.svg" alt="CI" /></a>
   <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases"><img src="https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod?logo=github&label=Release&color=1bd96a" alt="Release" /></a>
+  <a href="https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases"><img src="https://img.shields.io/github/downloads/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/total?logo=github&label=Downloads&color=6366f1" alt="Downloads" /></a>
   <img src="https://img.shields.io/badge/Minecraft-1.21%E2%80%9326.3-orange" alt="Minecraft 1.21-26.3" />
   <img src="https://img.shields.io/badge/Fabric-No%20Fabric%20API-4c8bf5" alt="Fabric No Fabric API" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" /></a>
