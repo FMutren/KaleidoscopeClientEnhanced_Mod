@@ -2,19 +2,16 @@
 
 <img src="docs/assets/banner.jpg" width="840" alt="Kaleidoscope Client Enhanced" />
 
-# ✨ Kaleidoscope Client Enhanced
+# Kaleidoscope Client Enhanced
 
-**面向森罗物语 CraftEngine 系列服务端插件的统一多版本 Fabric 客户端增强模组（`kaleidoscope_client_enhanced`）**
+**森罗物语 CraftEngine 全系列统一客户端增强模组 · Minecraft 1.21–26.3 · Fabric（无需 Fabric API）**
 
-[![CI & Release](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/actions/workflows/ci-release.yml/badge.svg)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/actions/workflows/ci-release.yml)
-[![Release](https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod?style=flat-square&label=Release)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases)
-![Minecraft](https://img.shields.io/badge/Minecraft-1.21--26.3-4CAF50?style=flat-square)
-![Fabric](https://img.shields.io/badge/Fabric-No%20Fabric%20API-DBD0B4?style=flat-square)
-[![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
-[![QQ 交流群](https://img.shields.io/badge/QQ%E4%BA%A4%E6%B5%81%E7%BE%A4-713747443-12B7F5?style=flat-square&logo=tencentqq&logoColor=white)](https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info)
-[![MineBBS](https://img.shields.io/badge/MineBBS-%E5%AE%98%E6%96%B9%E5%8F%91%E5%B8%83%E5%B8%96-FF8F00?style=flat-square)](https://www.minebbs.com/resources/kaleidoscope-client-enhanced-craftengine-fabric.19367/)
+[![Release](https://img.shields.io/github/v/release/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod?style=flat-square&label=Release&color=1976D2)](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases)
+[![License](https://img.shields.io/badge/License-MIT-455A64?style=flat-square)](LICENSE)
+[![MineBBS](https://img.shields.io/badge/MineBBS-发布帖-FF8F00?style=flat-square)](https://www.minebbs.com/resources/kaleidoscope-client-enhanced-craftengine-fabric.19367/)
+[![QQ 群](https://img.shields.io/badge/QQ%E7%BE%A4-713747443-12B7F5?style=flat-square)](https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info)
 
-[📦 下载发布版](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases) · [🍳 核心服务端插件](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin) · [🟠 MineBBS](https://www.minebbs.com/resources/kaleidoscope-client-enhanced-craftengine-fabric.19367/) · [💬 QQ 交流群 (713747443)](https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info) · [📜 MIT License](LICENSE)
+[发布版](https://github.com/KaleidoscopePluginStudio/KaleidoscopeClientEnhanced_Mod/releases) · [核心服务端框架](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin) · [MineBBS](https://www.minebbs.com/resources/kaleidoscope-client-enhanced-craftengine-fabric.19367/) · [QQ 群](https://qun.qq.com/universal-share/share?ac=1&authKey=rzHoizd0h%2BAuWJN7lwcG3o2ieMDa9maHpgJz%2FdN%2FHTm4il746sC%2FbXaWkqIcxLhv&busi_data=eyJncm91cENvZGUiOiI3MTM3NDc0NDMiLCJ0b2tlbiI6IlpJUnY3aDJqZG5nQW1wb1dTQ0NRQ1ZzeFdWTU9ORTZxS0JmWXNKa0kveDh0a2JKc1Q4TjdnaE1UbjJkTHAyejgiLCJ1aW4iOiI0MzQ5NTAxNzkifQ%3D%3D&data=dQuaM0mZNOJwbKHC59aPMnwt1lSEKDOqkdczg9aPVj1FAbnVqHm-IXs5e0Lc6XUWayEUNTlsURh2ZSFG4_76NA&svctype=4&tempid=h5_group_info) · [MIT License](LICENSE)
 
 </div>
 
@@ -75,7 +72,7 @@
 配置文件位于游戏目录 **`config/kaleidoscope_client_enhanced.json`**（首次启动自动生成，游戏内按 `F3+T` 重载资源时支持热重载）。仅首次缺失时创建文件，读取失败不会改写原文件，热重载失败时保留上一份有效配置。
 
 <details>
-<summary>⚙️ 展开查看默认 JSON 配置与完整字段说明</summary>
+<summary>展开查看默认 JSON 配置与完整字段说明</summary>
 
 ```json
 {
