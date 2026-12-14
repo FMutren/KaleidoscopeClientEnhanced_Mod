@@ -4,6 +4,7 @@ import ict.minesunshineone.kaleido.enhanced.ClientPacketRouter;
 import ict.minesunshineone.kaleido.enhanced.GlasswareShapeConnection;
 import ict.minesunshineone.kaleido.enhanced.OilClientPrediction;
 import ict.minesunshineone.kaleido.enhanced.PaintingShapeConnection;
+import ict.minesunshineone.kaleido.enhanced.SectionShapeClient;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.common.ClientboundUpdateTagsPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -17,12 +18,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** Shared ClientPacketListenerMixin for MC 1.21.1-26.1 (Gui.setOverlayMessage, zero @Redirect). */
 @Mixin(ClientPacketListener.class)
-abstract class ClientPacketListenerMixin implements PaintingShapeConnection, GlasswareShapeConnection, OilClientPrediction.Connection {
+abstract class ClientPacketListenerMixin implements PaintingShapeConnection, GlasswareShapeConnection,
+        OilClientPrediction.Connection, SectionShapeClient.Connection {
     @Unique private final ClientPacketRouter kaleido$router = new ClientPacketRouter((ClientPacketListener) (Object) this);
 
     @Override
     public OilClientPrediction kaleido$oilMotion() {
         return this.kaleido$router.oilMotion();
+    }
+
+    @Override
+    public SectionShapeClient kaleido$sectionShapes() {
+        return this.kaleido$router.sectionShapes();
     }
 
     @Override

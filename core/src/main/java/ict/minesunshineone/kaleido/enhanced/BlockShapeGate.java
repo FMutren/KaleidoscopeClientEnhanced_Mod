@@ -1,23 +1,30 @@
 package ict.minesunshineone.kaleido.enhanced;
 
-/**
- * Fast volatile gate for BlockShapeMixin so vanilla servers and worlds with no active
- * painting/glassware shape overrides skip all BlockStateBase shape checks in a single branch.
- */
+/** Independent fast paths: a legacy carrier update must never disable leased positions, or vice versa. */
 public final class BlockShapeGate {
-    private static volatile boolean anyActive;
+    private static volatile boolean legacy;
+    private static volatile boolean sections;
 
     private BlockShapeGate() { }
 
-    public static boolean isActive() {
-        return anyActive;
+    public static boolean hasSections() {
+        return sections;
+    }
+
+    static void setSectionsActive(boolean active) {
+        sections = active;
+    }
+
+    public static boolean hasLegacyShapes() {
+        return legacy;
     }
 
     public static void update(int paintingMask, int glasswareCarrier) {
-        anyActive = paintingMask != 0 || glasswareCarrier != 0;
+        legacy = paintingMask != 0 || glasswareCarrier != 0;
     }
 
     public static void reset() {
-        anyActive = false;
+        legacy = false;
+        sections = false;
     }
 }

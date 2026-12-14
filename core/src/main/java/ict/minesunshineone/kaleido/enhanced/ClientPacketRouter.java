@@ -15,6 +15,7 @@ public final class ClientPacketRouter {
     private final ClientPacketListener listener;
     private final CapabilityBindings bindings = EnhancedPayloads.newBindings();
     private final OilClientPrediction oil = new OilClientPrediction();
+    private final SectionShapeClient shapes = new SectionShapeClient();
     private int paintingMask;
     private boolean hasPaintingMask;
     private int glasswareCarrierId;
@@ -25,6 +26,10 @@ public final class ClientPacketRouter {
 
     public OilClientPrediction oilMotion() {
         return this.oil;
+    }
+
+    public SectionShapeClient sectionShapes() {
+        return shapes;
     }
 
     public int paintingShapeMask() {
@@ -56,6 +61,10 @@ public final class ClientPacketRouter {
             EnhancedHandshake.receiveOptions(listener, data);
         } else if (type == EnhancedPayloads.CLIENT_ENHANCED) {
             EnhancedHandshake.receiveOffer(listener, data);
+        } else if (type == EnhancedPayloads.SHAPE_OFFER) {
+            shapes.offer(listener, data);
+        } else if (type == EnhancedPayloads.SHAPE_SECTION) {
+            shapes.receive(listener, data);
         } else if (type == EnhancedPayloads.EFFECT_SYNC) {
             CustomEffectHud.receiveSync(listener, data);
         } else if (type == EnhancedPayloads.BLOCK_HUD) {
@@ -144,6 +153,8 @@ public final class ClientPacketRouter {
     }
 
     public void levelChanged() {
+        shapes.reset(listener.getLevel() == null);
+        if (Minecraft.getInstance().getConnection() == listener) BlockShapeGate.setSectionsActive(false);
         this.oil.reset(listener.getLevel() == null);
         UnifiedTrackedEffect.levelChanged(listener);
         AirJumpMotion.levelChanged(listener);

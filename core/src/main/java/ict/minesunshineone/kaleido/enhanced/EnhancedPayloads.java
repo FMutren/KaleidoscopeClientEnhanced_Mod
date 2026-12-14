@@ -4,6 +4,7 @@ import ict.minesunshineone.kaleido.enhanced.wire.CapabilityBindings;
 import ict.minesunshineone.kaleido.enhanced.wire.EnhancedWire;
 import ict.minesunshineone.kaleido.enhanced.wire.OilMotion;
 import ict.minesunshineone.kaleido.enhanced.wire.OilPressMotion;
+import ict.minesunshineone.kaleido.enhanced.wire.ShapeSections;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -26,6 +27,8 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data, boolean
     public static final Type<EnhancedPayloads> TIPSY_TRACKED = type(EnhancedWire.TIPSY_TRACKED_CHANNEL);
     public static final Type<EnhancedPayloads> WET_FLOOR_PAINTING = type(EnhancedWire.WET_FLOOR_PAINTING_CHANNEL);
     public static final Type<EnhancedPayloads> PAINTING_SHAPES = type(EnhancedWire.PAINTING_SHAPES_CHANNEL);
+    public static final Type<EnhancedPayloads> SHAPE_OFFER = type(ShapeSections.OFFER);
+    public static final Type<EnhancedPayloads> SHAPE_SECTION = type(ShapeSections.SECTION);
     public static final Type<EnhancedPayloads> OIL_OFFER = type(OilMotion.OFFER);
     public static final Type<EnhancedPayloads> OIL_SELF = type(OilMotion.SELF);
     public static final Type<EnhancedPayloads> OIL_PRESS = type(OilPressMotion.CHANNEL);
@@ -113,7 +116,9 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data, boolean
     }
 
     public static void registerAll(List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> target) {
-        addVariable(target, BINDINGS);
+        addVariable(target, BINDINGS, CapabilityBindings.MAX_BYTES);
+        addFixed(target, SHAPE_OFFER, 0, false);
+        addVariable(target, SHAPE_SECTION, ShapeSections.MAX_BYTES);
         addTracked(target, TUNDRA_TRACKED);
         addTracked(target, GRASS_STEALTH);
         addTracked(target, NUMB_SELF);
@@ -179,10 +184,14 @@ public record EnhancedPayloads(Type<EnhancedPayloads> type, byte[] data, boolean
 
     private static void addVariable(List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> target,
                                     Type<EnhancedPayloads> type) {
+        addVariable(target, type, EnhancedWire.MAX_VARIABLE_PAYLOAD_BYTES);
+    }
+
+    private static void addVariable(List<CustomPacketPayload.TypeAndCodec<? super RegistryFriendlyByteBuf, ?>> target,
+                                    Type<EnhancedPayloads> type, int limit) {
         StreamCodec<FriendlyByteBuf, EnhancedPayloads> codec = CustomPacketPayload.codec(
                 (payload, buffer) -> buffer.writeBytes(payload.data),
-                buffer -> new EnhancedPayloads(type, readBounded(buffer, type == BINDINGS
-                        ? CapabilityBindings.MAX_BYTES : EnhancedWire.MAX_VARIABLE_PAYLOAD_BYTES), false)
+                buffer -> new EnhancedPayloads(type, readBounded(buffer, limit), false)
         );
         target.add(new CustomPacketPayload.TypeAndCodec<>(type, codec));
     }

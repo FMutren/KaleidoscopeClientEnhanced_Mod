@@ -7,6 +7,7 @@ import ict.minesunshineone.kaleido.enhanced.EnhancedHandshake;
 import ict.minesunshineone.kaleido.enhanced.HotFoodGuiBadgeCache;
 import ict.minesunshineone.kaleido.enhanced.HudTextures;
 import ict.minesunshineone.kaleido.enhanced.OhhYeYeClientEffect;
+import ict.minesunshineone.kaleido.enhanced.SectionShapeClient;
 import ict.minesunshineone.kaleido.enhanced.ShakerUseOverlay;
 import ict.minesunshineone.kaleido.enhanced.TipsyClientPrediction;
 import net.minecraft.client.Minecraft;
@@ -30,6 +31,7 @@ abstract class ClientTickMixin {
     @Inject(method = "tick", at = @At("TAIL"))
     private void kaleido$clientTick(CallbackInfo ci) {
         EnhancedHandshake.tick();
+        SectionShapeClient.tick();
         CustomEffectHud.tick();
         TipsyClientPrediction.tick();
         ShakerUseOverlay.tick();

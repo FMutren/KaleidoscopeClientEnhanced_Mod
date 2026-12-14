@@ -4,6 +4,7 @@ import ict.minesunshineone.kaleido.enhanced.BlockShapeGate;
 import ict.minesunshineone.kaleido.enhanced.GlasswareShapeConnection;
 import ict.minesunshineone.kaleido.enhanced.McCompat;
 import ict.minesunshineone.kaleido.enhanced.PaintingShapeConnection;
+import ict.minesunshineone.kaleido.enhanced.SectionShapeClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -24,7 +25,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Unified Tavern painting shapes + glassware carrier shapes on BlockStateBase. */
+/** Legacy overrides take precedence; leased geometry affects only outline and collision. */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class BlockShapeMixin {
     @Unique private static final VoxelShape kaleido$floor = Block.box(1, 0, 1, 15, 1, 15);
@@ -37,7 +38,7 @@ abstract class BlockShapeMixin {
 
     @Unique
     private VoxelShape kaleido$painting(BlockGetter level) {
-        if (!BlockShapeGate.isActive() || !(level instanceof ClientLevel)) {
+        if (!BlockShapeGate.hasLegacyShapes() || !(level instanceof ClientLevel)) {
             return null;
         }
         BlockState state = (BlockState) (Object) this;
@@ -78,7 +79,7 @@ abstract class BlockShapeMixin {
 
     @Unique
     private boolean kaleido$isGlassware(BlockGetter level) {
-        if (!BlockShapeGate.isActive() || !(level instanceof ClientLevel)) {
+        if (!BlockShapeGate.hasLegacyShapes() || !(level instanceof ClientLevel)) {
             return false;
         }
         int carrier = McCompat.glasswareCarrierType((BlockState) (Object) this);
@@ -90,63 +91,76 @@ abstract class BlockShapeMixin {
                 && scope.kaleido$glasswareCarrier() == carrier;
     }
 
-    @Inject(method = {
-            "getShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
-            "getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
-    }, at = @At("HEAD"), cancellable = true)
-    private void kaleido$customShape(BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
-        if (!BlockShapeGate.isActive()) {
-            return;
-        }
+    @Unique
+    private VoxelShape kaleido$legacyShape(BlockGetter level) {
+        if (!BlockShapeGate.hasLegacyShapes()) return null;
         VoxelShape painting = kaleido$painting(level);
-        if (painting != null) {
-            cir.setReturnValue(painting);
-        } else if (kaleido$isGlassware(level)) {
-            cir.setReturnValue(kaleido$glassware);
-        }
+        if (painting != null) return painting;
+        return kaleido$isGlassware(level) ? kaleido$glassware : null;
     }
 
-    @Inject(method = {
-            "getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
-            "getBlockSupportShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;"
-    }, at = @At("HEAD"), cancellable = true)
-    private void kaleido$customCachedShape(BlockGetter level, BlockPos pos, CallbackInfoReturnable<VoxelShape> cir) {
-        if (!BlockShapeGate.isActive()) {
-            return;
+    @Unique
+    private void kaleido$shape(BlockGetter level, BlockPos pos, boolean collision, CallbackInfoReturnable<VoxelShape> cir) {
+        VoxelShape shape = kaleido$legacyShape(level);
+        if (shape == null) {
+            shape = SectionShapeClient.lookup(level, pos, (BlockState) (Object) this, collision);
         }
-        VoxelShape painting = kaleido$painting(level);
-        if (painting != null) {
-            cir.setReturnValue(painting);
-        } else if (kaleido$isGlassware(level)) {
-            cir.setReturnValue(kaleido$glassware);
-        }
+        if (shape != null) cir.setReturnValue(shape);
+    }
+
+    @Inject(method = "getShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+            at = @At("HEAD"), cancellable = true)
+    private void kaleido$outline(BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
+        kaleido$shape(level, pos, false, cir);
+    }
+
+    @Inject(method = "getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+            at = @At("HEAD"), cancellable = true)
+    private void kaleido$collision(BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
+        kaleido$shape(level, pos, true, cir);
+    }
+
+    @Inject(method = "getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+            at = @At("HEAD"), cancellable = true)
+    private void kaleido$cachedCollision(BlockGetter level, BlockPos pos, CallbackInfoReturnable<VoxelShape> cir) {
+        kaleido$shape(level, pos, true, cir);
+    }
+
+    @Inject(method = "getBlockSupportShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;",
+            at = @At("HEAD"), cancellable = true)
+    private void kaleido$legacySupport(BlockGetter level, BlockPos pos, CallbackInfoReturnable<VoxelShape> cir) {
+        VoxelShape shape = kaleido$legacyShape(level);
+        if (shape != null) cir.setReturnValue(shape);
     }
 
     @Inject(method = "isCollisionShapeFullBlock", at = @At("HEAD"), cancellable = true)
-    private void kaleido$notFull(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
-        if (BlockShapeGate.isActive() && (kaleido$painting(level) != null || kaleido$isGlassware(level))) {
+    private void kaleido$fullBlock(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (kaleido$legacyShape(level) != null) {
             cir.setReturnValue(false);
+            return;
         }
+        VoxelShape shape = SectionShapeClient.lookup(level, pos, (BlockState) (Object) this, true);
+        if (shape != null) cir.setReturnValue(Block.isShapeFullBlock(shape));
     }
 
     @Inject(method = "isFaceSturdy(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/block/SupportType;)Z",
             at = @At("HEAD"), cancellable = true)
     private void kaleido$paintingSturdy(BlockGetter level, BlockPos pos, Direction direction, net.minecraft.world.level.block.SupportType support, CallbackInfoReturnable<Boolean> cir) {
-        if (BlockShapeGate.isActive() && kaleido$painting(level) != null) {
+        if (BlockShapeGate.hasLegacyShapes() && kaleido$painting(level) != null) {
             cir.setReturnValue(support.isSupporting((BlockState) (Object) this, level, pos, direction));
         }
     }
 
     @Inject(method = "getDestroySpeed", at = @At("HEAD"), cancellable = true)
     private void kaleido$paintingHardness(BlockGetter level, BlockPos pos, CallbackInfoReturnable<Float> cir) {
-        if (BlockShapeGate.isActive() && kaleido$painting(level) != null) {
+        if (BlockShapeGate.hasLegacyShapes() && kaleido$painting(level) != null) {
             cir.setReturnValue(0.8F);
         }
     }
 
     @Inject(method = "getDestroyProgress", at = @At("HEAD"), cancellable = true)
     private void kaleido$paintingProgress(Player player, BlockGetter level, BlockPos pos, CallbackInfoReturnable<Float> cir) {
-        if (BlockShapeGate.isActive() && kaleido$painting(level) != null) {
+        if (BlockShapeGate.hasLegacyShapes() && kaleido$painting(level) != null) {
             cir.setReturnValue(player.getDestroySpeed(Blocks.STRUCTURE_VOID.defaultBlockState()) / 0.8F / 30.0F);
         }
     }

@@ -32,6 +32,8 @@ EXPECTED_TARGETS: list[tuple[str, str, str, str, int, bool, str, str]] = [
 
 REQUIRED_COMMON_CLASSES = [
     "ict/minesunshineone/kaleido/enhanced/wire/CapabilityBindings.class",
+    "ict/minesunshineone/kaleido/enhanced/wire/ShapeSections.class",
+    "ict/minesunshineone/kaleido/enhanced/SectionShapeClient.class",
     "ict/minesunshineone/kaleido/enhanced/wire/EffectStatusCache.class",
     "ict/minesunshineone/kaleido/enhanced/wire/EnhancedWire.class",
     "ict/minesunshineone/kaleido/enhanced/wire/EnhancedConfigData.class",
