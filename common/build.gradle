@@ -12,18 +12,7 @@ tasks.withType(JavaCompile).configureEach {
     options.release.set(21)
 }
 
-tasks.register('verifyEnhancedWire', JavaExec) {
-    group = 'verification'
-    description = 'Runs offline wire-contract, config, effect catalog, layout, and math tests.'
-    dependsOn tasks.named('testClasses')
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'ict.minesunshineone.kaleido.enhanced.wire.EnhancedWireContract'
-}
-
-tasks.named('test') {
-    enabled = false
-}
-
-tasks.named('check') {
-    dependsOn tasks.named('verifyEnhancedWire')
+// Optional local checks are not part of a distribution checkout.
+if (file('local-tests.gradle').isFile()) {
+    apply from: 'local-tests.gradle'
 }

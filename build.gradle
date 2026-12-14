@@ -204,6 +204,6 @@ def collectClientJars = tasks.register('collectClientJars', Sync) {
 
 tasks.register('buildAllClientJars') {
     group = 'build'
-    description = 'Verifies :common wire contracts and builds & collects all 10 per-version client JARs.'
+    description = 'Builds and collects all 10 per-version client JARs.'
     dependsOn ':common:check', collectClientJars
 }
