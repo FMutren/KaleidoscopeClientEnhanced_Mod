@@ -28,8 +28,33 @@
 | 依赖项 | 运行侧 | 版本要求 | 说明 |
 | --- | --- | --- | --- |
 | [Fabric Loader](https://fabricmc.net/) | 客户端（**必需**） | 见下方版本表 | **无需安装 Fabric API**，纯 Mixin + 轻量协议实现 |
-| [KaleidoscopeCookery_Plugin](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin) | 服务端（**必需**） | 同系列最新版本 | 森罗物语厨房核心插件，提供客户端通信与同步协议 |
-| 森罗物语系列附属插件 | 服务端（按需） | [烟火](https://github.com/KaleidoscopePluginStudio/KaleidoscopeGrilling_Plugin) / [酒馆](https://github.com/KaleidoscopePluginStudio/KaleidoscopeTavern_Plugin) / [下界](https://github.com/KaleidoscopePluginStudio/KaleidoscopeNether_Plugin) / [末地](https://github.com/KaleidoscopePluginStudio/KaleidoscopeEnd_Plugin) 等全系列插件 | 按服务端已安装模块自动启用对应 HUD 与客户端特效 |
+| [KaleidoscopeCookery_Plugin](https://github.com/KaleidoscopePluginStudio/KaleidoscopeCookery_Plugin) | 服务端（**必需**） | `v26.12.12+`（无需与客户端同小版本，见下方说明） | 森罗物语厨房核心插件，提供客户端通信与同步协议 |
+| 森罗物语系列附属插件 | 服务端（按需） | [烟火](https://github.com/KaleidoscopePluginStudio/KaleidoscopeGrilling_Plugin) / [酒馆](https://github.com/KaleidoscopePluginStudio/KaleidoscopeTavern_Plugin) / [世界名酒](https://github.com/KaleidoscopePluginStudio/KaleidoscopeWorldLiquor_Plugin) / [中华美食](https://github.com/KaleidoscopePluginStudio/KaleidoscopeChineseFood_Plugin) / [下界](https://github.com/KaleidoscopePluginStudio/KaleidoscopeNether_Plugin) / [末地](https://github.com/KaleidoscopePluginStudio/KaleidoscopeEnd_Plugin) 等全系列插件 | 按服务端已安装模块自动启用对应 HUD 与客户端特效 |
+
+## 客户端与服务端版本兼容性
+
+本模组采用**逐通道独立协商**设计，**服务端插件每次更新时，服主无需强制所有玩家同步更换客户端模组**：
+
+- **无硬版本号锁死**：服务端与客户端之间不会校对插件版本号与模组版本号是否一致，不会因小版本不同而踢人、报错或断连。
+- **可选安装、支持同服混装**：同一台 `v26.12.12+` 服务端可同时接入原版客户端（不装模组）、旧版增强模组与新版增强模组。新版本服务端新增的独立预测通道走 `offer/ACK` 协商，旧版客户端未识别时会安全忽略，不影响已有的状态效果 HUD、方块注视卡片及其他特效。
+- **按需发版策略**：客户端模组仅在客户端代码、资源、构建配置或支持的 Minecraft 版本发生变化时发布新版本；服务端插件的常规玩法更新或修复不再空升客户端版本号。
+
+### 何时需要让玩家更新客户端模组？
+
+仅在以下 3 种情况下需要通知玩家替换客户端 JAR：
+1. **服务器升级了 Minecraft 版本**（需替换为对应 MC 版本的客户端 JAR）；
+2. **需要启用新版本客户端新增的某项客户端能力**（见下表）；
+3. **更新日志明确标注修复了客户端渲染或预测问题**。
+
+### 历史版本协议里程碑（`v26.12.12+` 互通）
+
+| 客户端版本 | 相对上一版本的客户端变化 | 与服务端兼容说明 |
+| --- | --- | --- |
+| `v26.12.12` | 能力协商协议基准版（`cap/*/v1` + `capabilities/v1`、状态效果 HUD、方块注视卡片、全系列基础特效） | 可正常连接 `v26.12.12+` 全部新版本服务端 |
+| `v26.12.14` | 增量新增油流体移动预测（`oil/offer/v1` + `oil/self/v1`） | 兼容 `v26.12.12+` 服务端；旧端连新服仅不启用油流体预测 |
+| `v26.12.15` | 仅同步版本号，**无客户端代码改动** | 与 `v26.12.14` 功能完全一致，无需更新 |
+| `v26.12.16` | 增量新增按坐标同步精准方块选框/碰撞箱预测（`shape/offer/v1` + `shape/section/v1`） | 兼容 `v26.12.12+` 服务端；旧端连新服保留原版载体选框 |
+| `v26.12.17` | 同版本修订：修正已授权的非整格屏障将玩家推出人字梯的问题 | 需配合更新后的酒馆插件；已安装早期 `v26.12.17` 的玩家请重新下载对应 MC 版本的 JAR |
 
 ## 支持版本与产物
 

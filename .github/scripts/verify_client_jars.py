@@ -366,6 +366,7 @@ def write_release_notes(out_path: Path, mod_version: str, audits: list[JarAudit]
 
 ## 运行环境 / Compatibility
 - **支持版本**: 无缝覆盖 Minecraft `1.21`–`26.3` 全部 **17 个官方正式版**（10 个独立版本 JAR：`1.21`–`1.21.1`、`1.21.2`–`1.21.3`、`1.21.4`、`1.21.5`、`1.21.6`–`1.21.8`、`1.21.9`–`1.21.10`、`1.21.11`、`26.1`–`26.1.2`、`26.2`、`26.3`，Fabric 客户端，**零 Fabric API 依赖**）
+- **服务端兼容**: 适配 `v26.12.12+` 全系列森罗物语插件；采用独立通道按需协商，**客户端与服务端小版本号无需严格一致**，旧版客户端（`v26.12.12+`）仍可安全连接新版服务端（仅不启用后续新增的单项预测通道）。
 - **替代说明**: 安装前请移除旧版 `KaleidoscopeTundraPrediction`。
 - **配置文件**: `config/kaleidoscope_client_enhanced.json`（支持 `F3+T` 热重载）
 

@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Legacy overrides take precedence; leased geometry affects only outline and collision. */
+/** Legacy overrides take precedence; leased collision also governs push-out from partial barriers. */
 @Mixin(BlockBehaviour.BlockStateBase.class)
 abstract class BlockShapeMixin {
     @Unique private static final VoxelShape kaleido$floor = Block.box(1, 0, 1, 15, 1, 15);
@@ -131,6 +132,23 @@ abstract class BlockShapeMixin {
     private void kaleido$legacySupport(BlockGetter level, BlockPos pos, CallbackInfoReturnable<VoxelShape> cir) {
         VoxelShape shape = kaleido$legacyShape(level);
         if (shape != null) cir.setReturnValue(shape);
+    }
+
+    @Inject(method = "isSuffocating(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Z",
+            at = @At("HEAD"), cancellable = true)
+    private void kaleido$barrierSuffocation(BlockGetter view, BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        if (!BlockShapeGate.hasSections()) return;
+        BlockState state = (BlockState) (Object) this;
+        if (!state.is(Blocks.BARRIER)) return;
+
+        // BlockCollisions can pass a chunk rather than the level. Never load or accept a stale chunk.
+        if (view instanceof LevelChunk chunk) {
+            if (!(chunk.getLevel() instanceof ClientLevel level) || level != Minecraft.getInstance().level
+                    || level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != chunk) return;
+            view = level;
+        }
+        VoxelShape shape = SectionShapeClient.lookup(view, pos, state, true);
+        if (shape != null && !Block.isShapeFullBlock(shape)) cir.setReturnValue(false);
     }
 
     @Inject(method = "isCollisionShapeFullBlock", at = @At("HEAD"), cancellable = true)
