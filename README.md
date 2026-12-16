@@ -98,6 +98,8 @@
 
 ## 客户端配置
 
+[全部 12 个字段、默认值、配置示例和错误处理](docs/CONFIGURATION_GUIDE.md)
+
 配置文件位于游戏目录 **`config/kaleidoscope_client_enhanced.json`**（首次启动自动生成，游戏内按 `F3+T` 重载资源时支持热重载）。仅首次缺失时创建文件，读取失败不会改写原文件，热重载失败时保留上一份有效配置。
 
 <details>
