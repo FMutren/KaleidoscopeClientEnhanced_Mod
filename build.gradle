@@ -4,7 +4,7 @@ plugins {
 
 def resolvedVersion = providers.gradleProperty('modVersion')
         .orElse(providers.gradleProperty('version'))
-        .orElse('26.12.17')
+        .orElse('26.12.19')
         .get()
 
 allprojects {
