@@ -1,6 +1,6 @@
 # 客户端增强 · 配置说明
 
-[返回首页](../README.md) · [配置读取与范围校验](../common/src/main/java/ict/minesunshineone/kaleido/enhanced/wire/EnhancedConfigData.java)
+[返回首页](../README.md) · [网络协议与多版本架构开发手册](PROTOCOL_AND_ARCHITECTURE.md) · [配置读取与范围校验](../common/src/main/java/ict/minesunshineone/kaleido/enhanced/wire/EnhancedConfigData.java)
 
 这是玩家本地的显示与音效偏好，不需要复制到服务器。关闭方块 HUD 不会停掉作物生长；改变产量、采收或时运必须由服主修改服务端规则。
 

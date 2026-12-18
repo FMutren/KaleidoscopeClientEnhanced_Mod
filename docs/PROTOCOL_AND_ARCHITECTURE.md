@@ -1,0 +1,120 @@
+# 客户端增强模组 · 网络协议与多版本架构开发手册
+
+[返回首页](../README.md) · [玩家本地配置说明](CONFIGURATION_GUIDE.md) · [核心编解码源码](../common/src/main/java/ict/minesunshineone/kaleido/enhanced/wire/EnhancedWire.java)
+
+本文档面向服务端插件与客户端开发者，说明 `KaleidoscopeClientEnhanced_Mod` 的自定义载荷通信协议、能力槽位协商机制、二进制包结构及覆盖 Minecraft `1.21–26.3`（共 17 个官方正式版、10 个产物 JAR）的四层架构设计。
+
+## 1. 设计原则与向后兼容契约
+
+- **零 Fabric API 依赖**：仅依赖 Fabric Loader 与 Sponge Mixin，所有网络收发直接挂接原版 `ClientCommonPacketListenerImpl` / `CustomPacketPayload` 与字节缓冲编解码，避免跨小版本等待外部 API 适配。
+- **逐通道独立握手（无硬版本号锁死）**：服务端与客户端不比对插件/模组语义版本号；每类能力通过独立频道或 `offer/ACK` 激活，旧版客户端遇到未知频道时由原版协议层安全丢弃，不影响已有 HUD 与预测。
+- **单向信任边界**：客户端仅渲染 HUD、平滑移动/碰撞预测或本地动画，最终移动合法性、伤害、方块交互与战利品结算均由服务端权威裁定；所有客户端解码器均强制执行长度上限、非负区间与 `Float.isFinite` 校验，遇到畸形帧立即原子丢弃。
+
+## 2. 通道命名空间与通用握手
+
+所有自定义载荷频道均位于固定命名空间 **`ict_kaleidoscope`** 下：
+
+| 频道路径（`ict_kaleidoscope:<path>`） | 方向 | 载荷长度 | 用途与协商流程 |
+| --- | --- | --- | --- |
+| `client_enhanced_no_hud/v1` | 双向 | `0` 字节 | 服务端在玩家进服时**先发**该空包，探测客户端是否支持方块 HUD 开关选项；若玩家本地 `blockHudEnabled = false`，客户端在此频道回复 `0` 字节 ACK |
+| `client_enhanced/v1` | 双向 | `0` 字节 | 服务端紧随其后发送通用增强握手空包；若玩家本地 `blockHudEnabled = true`，客户端在此频道回复 `0` 字节 ACK（热重载 `F3+T` 切换开关时可再次发送单包更新偏好） |
+| `effect_sync/v1` | S → C | 变长（`<= 131072` B） | 按提供方 `sourceKey` 同步玩家当前生效的自定义状态效果列表（驱动右上角 24×24 图标与物品栏状态面板） |
+| `block_hud/v1` | S → C | 变长（`<= 131072` B） | 服务端 `BlockHudService` 按 2-tick 射线检测推送准星方块卡片（空包或超时自动收起卡片；对未握手原版玩家零开销） |
+
+## 3. 动态能力槽位协商（`capabilities/v1` 与 `cap/<slot>/v1`）
+
+为保证客户端代码与具体下游插件名称完全解耦，移动、外观、形状、动画及高亮能力统一绑定到客户端预定义的**行为槽位**（`cap/<slot>/v1`）。
+
+### 3.1 两种绑定方式
+
+1. **直接发送至标准槽位频道**：服务端直接向 `ict_kaleidoscope:cap/<slot>/v1` 发送载荷。
+2. **连接期别名声明（`ict_kaleidoscope:capabilities/v1`）**：服务端各扩展插件在 `META-INF/kaleidoscope/<PluginName>.channels` 中声明 `槽位=自定义频道路径`（ASCII 文本，每行一对，单包上限 `CapabilityBindings.MAX_BYTES = 4096` 字节）。客户端 `CapabilityBindings.accept(payload)` 校验通过后，在当前 Play 连接周期内将该自定义路径映射到对应槽位：
+   - 仅接受客户端白名单内的已知槽位名；
+   - 自定义路径必须匹配 `[a-z0-9_][a-z0-9_./-]{0,95}`，且**禁止**以 `cap/` 开头、包含 `..` 或 `//`；
+   - 同一连接内不允许将同一路径重绑到不同槽位，也不允许将两个不同路径绑到同一槽位；断连时自动清空。
+
+### 3.2 内置能力槽位与固定频道总表
+
+| 标准频道 / 槽位（`ict_kaleidoscope:*`） | 载荷格式 | 对应客户端增强表现 |
+| --- | --- | --- |
+| `tundra_prediction/tracked_v1` | `Tracked`（21 B） | 寒带疾行摩擦系数移速预测（`EnhancedWire.tundraSpeed`）与细雪行走支撑 |
+| `tropical_prediction/tracked_v1` | `Tracked`（21 B） | 热带疾行移速与灵魂疾行效率混合预测（`EnhancedWire.tropicalSpeed`） |
+| `grass_stealth_render/tracked_v1` | `Tracked`（21 B） | 草丛隐匿半透明模型渲染 |
+| `tipsy_prediction/tracked_v1` | `Tracked`（21 B） | 微醺视角平滑摇晃（`tipsyRoll`）与暖色暗角 |
+| `numb_crosshair/self_v1` · `numb_tracked/v1` | `Tracked`（21 B） | 麻木准星圆周漂移（半径 `24px`）与受击表现 |
+| `dream_motion/tracked_v1` | `Tracked`（21 B） | 梦境空气游动姿态与视角俯仰漂浮预测 |
+| `ghost_prediction/self_v1` | `Tracked`（21 B） | 幽灵穿墙/悬浮本地预测（`SelfEffect` 弱引用绑定当前连接与本地实体） |
+| `flatulence_self/v1` | 空包 / 脉冲 | 胀气本地后坐冲量表现 |
+| `trash_can_seat/v1` | `Tracked`（21 B） | 垃圾桶藏身入座视角与模型隐藏适配 |
+| `shaker_use/v1` | `ShakerUsePacket`（9 B） | 雪克杯摇制第一/第三人称手臂摆动与音效节拍 |
+| `painting_wet_floor/v1` · `painting_shapes/v1` | 变长坐标/形态帧 | 湿滑告示牌与多格挂画自定义选框同步 |
+| `cap/fluid/swim/v1` | `Tracked`（21 B） | 岩浆潜泳流体阻力预测与岩浆水下浓雾削减 |
+| `cap/fluid/offer/v1` + `cap/fluid/walk/v1` | 空包协商 + `Tracked` | 水面行走流体顶面碰撞盒预测 |
+| `cap/motion/offer/v1` + `cap/motion/inverted/v1` | 空包协商 + `Tracked` | 逆重力翻转物理、摄像机滚转、实体倒置渲染与骑乘载具转向同步 |
+| `cap/motion/jumps/v1` | 大端 `i32`（4 B，`-1..255`） | 多段跳空中剩余段数状态机（`EnhancedWire.MultiJump`，`-1` 关闭） |
+| `cap/motion/boat/v1` | 大端 `i32`（4 B，`-1..255`） | 船只驾驭加速倍率预测（`readAmplifier`） |
+| `cap/appearance/uniform/v1` | 实体外观同步帧 | 厨师村民与僵尸村民职业服饰外观渲染 |
+| `cap/shape/vessel/v1` | `1` 字节载体模式（`0/1/2`） | 玻璃酒杯载体碰撞箱切换（`0` 关闭、`1` 旧双层台阶、`2` 非遮挡铜格栅） |
+| `cap/animation/dance/v1` | `Tracked`（21 B） | 欢舞肢体动画与可选 `ict_kaleidoscope:effects/dance_loop` 循环音乐 |
+| `cap/highlight/containers/v1` | `TreasureSensePacket` | 寻宝感知方块坐标（`<= 256`）与容器实体（`<= 128`）线框透视高亮 |
+| `cap/highlight/hostiles/v1` | 实体 ID 列表帧 | 敌意感知周围敌对生物高亮提示 |
+
+## 4. 专项子协议：油流体预测与区块级精准碰撞箱
+
+### 4.1 油流体移动预测（`OilMotion`）
+- **握手**：服务端在通用增强握手完成后向 `ict_kaleidoscope:oil_motion/offer/v1` 发送 `0` 字节邀请，客户端在同频道回复 `0` 字节 ACK 后进入 `negotiated = true`。
+- **实时接触帧（`ict_kaleidoscope:oil_motion/self/v1`）**：固定 **20 字节**大端序：`entityId (i32) + blockX (i32) + blockY (i32) + blockZ (i32) + fluidHeight (f32, (0..1])`；发送空包立即清空接触态。
+- **租约防滞留**：每帧采样仅在 **4 tick 且 400 ms**（`LEASE_TICKS = 4`、`LEASE_NANOS = 400_000_000L`）内有效，过期或坐标不匹配立即失效，杜绝断连或跨格残留滑行。
+
+### 4.2 按坐标同步方块轮廓与碰撞箱（`ShapeSections`）
+- **握手**：`ict_kaleidoscope:shape/offer/v1` 空包双向确认。
+- **数据通道（`ict_kaleidoscope:shape/section/v1`）**：单帧上限 `MAX_BYTES`（字典最多 `512` 项，每项最多 `16` 个轮廓盒 + `16` 个碰撞盒，盒坐标为大端 `i16`，单位 `1/256` 格，范围 `-256..512`；单连接最多缓存 `128` 个 `16×16×16` 区段，租期 **4 秒**）：
+  - 空包（`0` 字节）：清空当前世界的字典与全部区段；
+  - `op = 1`：全量替换形状字典（槽位 `0` 恒为空，每个定义绑定预期的原版载体 ID `minecraft:*`）；
+  - `op = 2`：写入/替换单个 `16×16×16` 区段稀疏表；
+  - `op = 3`：对既有区段应用局部坐标增量更新并续期；
+  - `op = 4`：批量对已缓存区段续期。
+- **原子性与调试**：任何越界或载体不匹配的帧均原子拒收，绝不污染既有字典或延长租期；启动参数添加 `-Dkaleidoscope.shapeDebug=true` 可每 5 秒输出 `[shape]` 命中与拒收统计。
+
+## 5. 核心二进制载荷编码规范（`EnhancedWire`）
+
+所有数值均采用**网络大端序（Big-Endian）**，变长包总长度上限 `MAX_VARIABLE_PAYLOAD_BYTES = 131072`（128 KiB），UTF-8 字符串统一采用 `u16 字节长度 + UTF-8 字节`：
+
+1. **`Tracked`（固定 21 字节）**：
+   `entityId (i32) + uuidMostSigBits (i64) + uuidLeastSigBits (i64) + enabled (u8: 0 或 1)`。尾部字节非 `0/1` 或长度不等直接返回 `null`。
+2. **`EffectSyncPacket`（`effect_sync/v1`）**：
+   `version (u8 = 1) + sourceKey (utf8) + count (u16 <= 256)`，随后重复 `count` 次：
+   `effectId (utf8) + amplifier (u8) + remainingTicks (i32 >= 0) + category (u8: 0 有益 / 1 中性 / 2 有害) + rgbColor (i32) + displayName (utf8)`；读完后若缓冲区仍有剩余字节则整包拒收。
+3. **`BlockHudPacket`（`block_hud/v1`）**：
+   `version (u8 = 1) + title (utf8) + accentColor (i32) + subtitle (utf8) + bottomCounter (utf8)`
+   `+ itemCount (u16 <= 64) × [baseItemId (utf8) + itemModelId (utf8) + customModelData (i32) + tintColor (i32) + flags (u8: 0x01 附魔光效 | 0x02 紧凑网格) + count (i32) + label (utf8)]`
+   `+ barCount (u16 <= 16) × [label (utf8) + progress (f32, 非有限数归零并钳制 0..1) + fillColor (i32) + valueText (utf8)]`
+   `+ lineCount (u16 <= 32) × [text (utf8) + color (i32)]`。
+4. **`ShakerUsePacket`（`shaker_use/v1`，固定 9 字节）**：
+   `active (u8: 0 或 1) + ticksUsing (i32 >= 0) + maxTicks (i32 >= 0)`。
+5. **`TreasureSensePacket`（`cap/highlight/containers/v1`）**：
+   `version (u8 = 1) + blockCount (u16 <= 256) × [x (i32) + y (i32) + z (i32)] + entityCount (u16 <= 128) × [entityId (i32)]`。
+
+## 6. 四层多版本源码架构与构建校验
+
+仓库采用严格单向依赖的四层工程结构，一份协议与业务逻辑同时编译出 10 个独立版本 JAR：
+
+```text
+fabric-client-enhanced/
+├── common/               纯 Java 21 零 MC 依赖层：EnhancedWire、CapabilityBindings、OilMotion、ShapeSections、EnhancedConfigData、数学与布局计算
+├── core/                 跨版本共享客户端状态协调层（接口抽象、会话生命周期、HUD 纹理与排版缓存）
+├── compat/               按渲染/网络代际拆分的中间适配层（如 1.21.1 vs 1.21.2+ 渲染管线、26.1+ 原生去混淆映射适配）
+├── v1_21_1/ .. v26_3/    10 个薄 Mixin 终端模块：仅负责各自 MC 版本的 Mixin 注入点、fabric.mod.json 声明与参数转发
+└── tools/verify_client_jars.py  产物字节码主版本号（1.21.x = Java 21 major 65；26.x = Java 25）、入口类与能力槽位静态校验脚本
+```
+
+### 常用构建与产物校验命令
+
+```sh
+# 一次性编译全部 10 个 MC 版本分支产物（输出至 build/libs/）
+./gradlew buildAllClientJars
+
+# 运行协议编解码单元测试与产物字节码/能力表校验
+./gradlew test
+python tools/verify_client_jars.py
+```
