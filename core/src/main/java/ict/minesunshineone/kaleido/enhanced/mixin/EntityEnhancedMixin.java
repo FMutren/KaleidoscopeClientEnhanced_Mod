@@ -143,6 +143,10 @@ abstract class EntityEnhancedMixin {
         self.setYRot(self.getYRot() + dy);
         self.xRotO = Mth.clamp(self.xRotO + dx, -90F, 90F);
         self.yRotO += dy;
+        Entity vehicle = self.getVehicle();
+        if (vehicle != null) {
+            vehicle.onPassengerTurned(self);
+        }
         ci.cancel();
     }
 

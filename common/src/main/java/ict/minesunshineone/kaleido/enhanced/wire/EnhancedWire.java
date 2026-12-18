@@ -122,7 +122,7 @@ public final class EnhancedWire {
         }
 
         public static EffectSyncPacket decode(byte[] data) {
-            if (data == null || data.length < 4) {
+            if (data == null || data.length < 4 || data.length > MAX_VARIABLE_PAYLOAD_BYTES) {
                 return null;
             }
             ByteBuffer buf = ByteBuffer.wrap(data);
@@ -383,7 +383,7 @@ public final class EnhancedWire {
         }
 
         public static TreasureSensePacket decode(byte[] data) {
-            if (data == null || data.length < 5) {
+            if (data == null || data.length < 5 || data.length > MAX_VARIABLE_PAYLOAD_BYTES) {
                 return null;
             }
             ByteBuffer buf = ByteBuffer.wrap(data);
